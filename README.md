@@ -98,7 +98,7 @@
 | `\|acf` | AcFun |
 | `\|ezd` | ezdmw（E站弹幕网） |
 | `\|ggl` | girigirilove（girigiri愛動漫） |
-| `\|ayf` | 爱壹帆（yfsp.tv） |
+| `\|ayf` | 爱壹帆（站点 iyf.tv；源标识沿用 yfsp.tv 链接，两种域名粘贴均可识别） |
 | `\|cyc` | 次元城（cycani.org） |
 | `\|omf` | OmoFun（lanerc.life） |
 | `\|mac` | MacCMS 采集站（需配置 [`maccms_servers`](#弹幕源搜索)） |
@@ -308,7 +308,7 @@ api_server=http://192.168.1.5:9321
 - **弹幕磁盘缓存**：网络弹幕按 episodeId/cid/extcomment URL/animeko episodeId/埋堆堆分集 uuid/巴哈 sn 落盘（[`danmaku_cache_*`](#danmaku_cache)），TTL 内二刷不发网络包秒加载、断网自动用过期缓存兜底；容量超限按最旧淘汰，总菜单可一键清空；配合[下一集预取](#文件夹弹幕记忆)实现追番换集零等待
 - **多源加载状态汇总**：多源并行加载 / 续载时，同一 OSD 位置动态汇总各源状态——提供方 + 《标题》截断 + 集数 + 条数，未到标等待、失败折 ✗ 不再各自弹错；手动搜索 / 自动匹配 / URL 播放 / 本地 xml / 重放 / 兜底所有加载路径统一口径
 - **弹幕源统计**：弹幕设置总菜单新增「弹幕源统计」——当前视频全部弹幕源逐源呈现（✓ 成功条数 / ○ 合法无数据 / ✗ 失败含具体原因 / … 等待中），点开展开详情子菜单（完整 URL、来源、缓存来源（磁盘/过期兜底/网络）、屏蔽、手动延迟、时间轴校正、错误全文）；顶部汇总源计数与管线统计（合并 / 黑名单 / 智能密度 / 最终渲染条数）。统计台账覆盖全部加载路径（含手动搜索 / 粘贴 URL 的静默会话留痕），站点直连失败的具体原因（如「没有找到弹幕分段」）入库不再 OSD 一闪而过，菜单开着时加载到货原地刷新
-- **弹幕源时长对比**：统计列表逐源显示 `时长 24:05（+5秒）`，顶部显示当前 mpv 视频总时长；点开源可查看两端时长和差值。差值 = **源视频总时长 − 当前视频总时长**，`+5秒` 表示源视频更长 5 秒，`-5秒` 表示更短，相同显示 `0秒`。按秒四舍五入，超过一小时显示 `H:MM:SS`。B站（所选分P/番剧/课程）、爱奇艺、优酷、芒果TV、埋堆堆和 AcFun 优先复用元数据，打开统计时为缺失项异步补查；缓存和历史记录可恢复已知时长。爱壹帆使用网页公开签名播放接口的正片总时长（校验分集，排除广告/预览）；次元城默认按 agefans Enhance 的公开共享账号流程自动取得会话，通过网页 v2 分集播放接口读取实际媒体时长，无需手动配置；也可用 `cyc_auth_header_file` 覆盖为自己的会话。girigirilove 额外读取播放清单或最多两段各 1 MiB 的 MP4 文件头尾，取得实际媒体时长；animeko 按对应 Bangumi 分集显示 `参考 24:30（+17秒）`，目录参考与源视频实测分开呈现，不写入实际视频时长。未提供可靠视频时长的源显示“时长未知”，详情中的“时长说明”会注明已知原因（如次元城公开播放地址解析失败、OmoFun 加密播放信息尚未接入、弹弹play 聚合池无唯一视频），mpv 总时长不可用时显示“无法比较”。该信息只辅助核对版本，不会自动改变选源、弹幕延迟或时间轴校正。
+- **弹幕源时长对比**：统计列表逐源显示 `时长 24:05（+5秒）`，顶部显示当前 mpv 视频总时长；点开源可查看两端时长和差值。差值 = **源视频总时长 − 当前视频总时长**，`+5秒` 表示源视频更长 5 秒，`-5秒` 表示更短，相同显示 `0秒`。按秒四舍五入，超过一小时显示 `H:MM:SS`。B站（所选分P/番剧/课程）、爱奇艺、优酷、芒果TV、埋堆堆和 AcFun 优先复用元数据，打开统计时为缺失项异步补查；缓存和历史记录可恢复已知时长。爱壹帆经站点 iyf.tv 的网页公开签名播放接口取正片总时长（按链接 videoId 核对分集，站点对同一分集使用不同分集键时仍以 videoId 为准；排除广告/预览）；次元城默认按 agefans Enhance 的公开共享账号流程自动取得会话，通过网页 v2 分集播放接口读取实际媒体时长，无需手动配置；也可用 `cyc_auth_header_file` 覆盖为自己的会话。girigirilove 额外读取播放清单或最多两段各 1 MiB 的 MP4 文件头尾，取得实际媒体时长；animeko 按对应 Bangumi 分集显示 `参考 24:30（+17秒）`，目录参考与源视频实测分开呈现，不写入实际视频时长。未提供可靠视频时长的源显示“时长未知”，详情中的“时长说明”会注明已知原因（如次元城公开播放地址解析失败、OmoFun 加密播放信息尚未接入、弹弹play 聚合池无唯一视频），mpv 总时长不可用时显示“无法比较”。该信息只辅助核对版本，不会自动改变选源、弹幕延迟或时间轴校正。
 
 次元城默认无需额外配置：按 [agefans Enhance（MIT）](https://greasyfork.org/zh-CN/scripts/424023) 的实现，从固定发布地址读取公开账号配置（只解析数据，不执行脚本），自动登录并在内存中复用会话；遇到 401 自动重登一次。首次查询需要访问脚本发布地址；公开账号或接口不可用时会保留“时长未知”并说明原因。令牌不写入项目、历史或磁盘缓存，也不传给媒体 CDN。可选地，在 mpv 配置目录创建 `cyc-auth.headers`，仅写一行 `Authorization: Bearer <你自己的有效令牌>`，在 `script-opts/uosc_danmaku.conf` 中设置 `cyc_auth_header_file=~~/cyc-auth.headers` 以覆盖自动会话；留空即可使用默认自动流程。
 - **跨源时间轴对齐与本地校准**：自动建立可靠源间关联，按当前视频单独保存画面锚点和分段校准；支持整组与单源微调、撤销和删除（[`timeline_align`](#timeline_align)）。
@@ -726,7 +726,8 @@ merge_forcelist=^2333+=>23333|^666+=>66666
 | `tests/source_status_test.lua` | 多源加载状态聚合器（会话生命周期、逐源汇总格式化；静默会话自动建会话/单行 OSD 口径保留且入库、合并分支（台账∪未入会话源去重排序）、empty 终态与 settle 翻转、note_error 软记录、note_cache、remove、snapshot 隔离、set_on_change 容错） | `mpv.com --idle=once --no-config --script=tests/source_status_test.lua` |
 | `tests/source_stats_menu_test.lua` | 弹幕源统计菜单（build 纯函数：台账∪源表合并、计数、排序稳定性（状态迁移不重排）、字形/hint、详情子行（URL/延迟/校正/错误全文）、管线两态、空态；打开/原地刷新链路与未开零消息、无 uosc 回退） | `mpv.com --idle=once --no-config --script=tests/source_stats_menu_test.lua` |
 | `tests/cyc_duration_test.lua` | 次元城脚本账号静态解析、零配置自动登录、并发去重、401 重登与失败退避 | `mpv.com --idle=once --no-config --script=tests/cyc_duration_test.lua` |
-| `tests/aiyifan_duration_test.lua` | 网页签名、正片总时长、广告排除、错集/预览/登录响应保护 | `mpv.com --idle=once --no-config --script=tests/aiyifan_duration_test.lua` |
+| `tests/aiyifan_duration_test.lua` | 网页签名、正片总时长、广告排除、错集/预览/登录响应保护、站点分集别名按 videoId 放行 | `mpv.com --idle=once --no-config --script=tests/aiyifan_duration_test.lua` |
+| `tests/aiyifan_domain_test.lua` | 爱壹帆站点域名 iyf.tv：iyf.tv / yfsp.tv 链接分派直连、同缓存键、提供方标注、时长查询两域名均识别且网页请求只发 iyf.tv、原生链接先补齐 uniqueID 再核对分集、网络层失败原因不伪报为签名问题 | `mpv.com --idle=once --no-config --script=tests/aiyifan_domain_test.lua` |
 | `tests/media_duration_test.lua` | 有限 MP4 头尾（mvhd v0/v1、次元城大型 moov 的完整 mvhd）与完整 HLS 时长、直播拒绝、请求大小限制 | `mpv.com --idle=once --no-config --script=tests/media_duration_test.lua` |
 | `tests/source_duration_test.lua` | 时长字段、缓存有效期、查询去重/超时/失败降级、会话与源身份隔离 | `mpv.com --idle=once --no-config --script=tests/source_duration_test.lua` |
 | `tests/source_duration_sites_test.lua` | 六站元数据补查、分集选择、秒/毫秒单位转换与未知源零请求 | `mpv.com --idle=once --no-config --script=tests/source_duration_sites_test.lua` |

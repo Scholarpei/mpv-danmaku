@@ -11,7 +11,7 @@ local html='<script>window.apiCache={"site-config":[{"pConfig":{"publicKey":"pub
 local cfg=w.parse_config(html)
 check("public page config parsed without executing JS",cfg and cfg.pub=="public" and cfg.priv=="secret")
 check("missing page key rejected",not w.parse_config('<html></html>'))
-check("signature follows lowercase decoded web query",w.signed_url("https://m10.yfsp.tv/v3/video/play",{{"id","AbC"},{"v",1}},cfg)=="https://m10.yfsp.tv/v3/video/play?id=AbC&v=1&vv=b3f5477746e878e1c7ee87ce4d3136bb&pub=public")
+check("signature follows lowercase decoded web query",w.signed_url("https://m10.iyf.tv/v3/video/play",{{"id","AbC"},{"v",1}},cfg)=="https://m10.iyf.tv/v3/video/play?id=AbC&v=1&vv=b3f5477746e878e1c7ee87ce4d3136bb&pub=public")
 options={proxy=""};append_curl_timeout=function() end
 local calls={}
 local response={ret=200,data={code=0,info={{key="show",mediaKey="episode3",uniqueKey="22059_490603",customData={t=1451},needLogin=0,flvPathList={{duration=20,link="https://ad.test"}}}}}}
@@ -24,9 +24,12 @@ local n,info
 w.query({media_key="show",episode_key="episode3",video_id="490603"},function(a,b)n,info=a,b end)
 check("matched playback total excludes 20 second ad",n==1451)
 check("uses public web signed play route",calls[2] and calls[2]:find("/v3/video/play?",1,true) and calls[2]:find("vv=",1,true))
-response.data.info[1].mediaKey="wrong"
+check("signing config and play info requested from the live site",calls[1]=="https://www.iyf.tv/play/show" and calls[2]:find("https://m10.iyf.tv/v3/video/play?",1,true)==1)
+response.data.info[1].mediaKey="web-alias"
 w.query({media_key="show",episode_key="episode3",video_id="490603"},function(a,b)n,info=a,b end)
-check("wrong episode does not supply duration",n==nil)
+check("web episode alias accepted when unique video ID matches",n==1451)
+w.query({media_key="show",episode_key="episode3"},function(a,b)n,info=a,b end)
+check("alias without video ID in link not trusted",n==nil)
 response.data.info[1].mediaKey="episode3";response.data.info[1].uniqueKey="22059_999"
 w.query({media_key="show",episode_key="episode3",video_id="490603"},function(a,b)n,info=a,b end)
 check("wrong video ID rejected",n==nil)

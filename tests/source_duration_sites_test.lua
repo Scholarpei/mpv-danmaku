@@ -23,7 +23,7 @@ local responses={
  {"/api/auth/login",'{"code":0,"data":{"token":"test-token","expires_at":"2099-01-01T00:00:00Z"}}'},
  {"/api/home/config?",'{"ret":200,"data":{"list":{"pConfig":{"publicKey":"app-pub","privateKey":["app-secret"]}}}}'},
  {"/api/Video/VideoChooseGather?",'{"ret":200,"data":{"list":[{"episodeKey":"fbrlqA5zaV9","uniqueID":490603,"episodeTitle":"01","videoType":1}]}}'},
- {"www.yfsp.tv/play/",'<script>window.apiCache={"site-config":[{"pConfig":{"publicKey":"public","privateKey":["secret"]}}]};</script>'},
+ {"www.iyf.tv/play/",'<script>window.apiCache={"site-config":[{"pConfig":{"publicKey":"public","privateKey":["secret"]}}]};</script>'},
  {"/v3/video/play?",'{"ret":200,"data":{"code":0,"info":[{"key":"3pTkJk5j9f6","mediaKey":"fbrlqA5zaV9","uniqueKey":"22059_490603","customData":{"t":1451},"needLogin":0}]}}'},
  {"/api/videos/3921/sections?",'{"code":0,"data":{"list":[{"id":52383,"title":"第01集"}],"pager":{"total":1}}}'},
  {"/api/videos/1730/sections?",'{"code":0,"data":{"list":[{"id":23051},{"id":23052},{"id":23053}],"pager":{"total":3}}}'},
@@ -82,6 +82,7 @@ check("animeko目录参考明确标注",d.info("https://api.animeko.org/episode/
 lookup("https://api.animeko.org/episode/126045",nil,"Bangumi错集拒绝参考")
 check("错集不提供参考时长",not d.info("https://api.animeko.org/episode/126045").reference_seconds)
 lookup("https://www.yfsp.tv/play/3pTkJk5j9f6?id=fbrlqA5zaV9&videoId=490603&videoType=1",1451,"爱壹帆网页播放总时长")
+lookup("https://www.iyf.tv/play/3pTkJk5j9f6?id=fbrlqA5zaV9&videoId=490603&videoType=1",1451,"爱壹帆站点链接同样查询网页时长")
 lookup("https://www.yfsp.tv/play/3pTkJk5j9f6",1451,"爱壹帆无分集参数链接采用网页默认首集")
 lookup("https://www.yfsp.tv/play/3pTkJk5j9f6?videoId=999",nil,"指定视频ID不存在不回退首集")
 lookup("https://www.cycani.org/anime/3921/play/1?from=cychub",1540,"次元城零配置自动会话播放时长")

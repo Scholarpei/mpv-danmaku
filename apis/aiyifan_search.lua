@@ -1,11 +1,11 @@
--- 爱壹帆（yfsp.tv）关键词搜索流程（搜索后缀 |ayf）
+-- 爱壹帆关键词搜索流程（搜索后缀 |ayf；站点域名 www.iyf.tv）
 -- 接口（App API 逆向签名链路，签名与响应形态见 modules/aiyifan_parse.lua、
 --   签名客户端在 sites/aiyifan.lua——本文件 require 之共用内存密钥缓存）：
 --   POST api/List/GetTitleGetData 搜索（分集内嵌仅为 6 条预览且无 uniqueID 不可用）→
 --   选条目后 POST api/Video/VideoChooseGather 拉全量选集渲染菜单 →
 --   选集后拼 https://www.yfsp.tv/play/{mediaKey}?id={episodeKey}&videoId={uniqueID}
---   &videoType={n} 规范 URL 交给 add_danmaku_source 现有管线（yfsp.tv 域名跳过
---   extcomment 直连 sites/aiyifan.lua）
+--   &videoType={n} 规范 URL（插件内固定标识域名，与站点现域名无关）交给
+--   add_danmaku_source 现有管线（yfsp.tv / iyf.tv 域名跳过 extcomment 直连 sites/aiyifan.lua）
 -- 历史续载：DANMAKU.extra 记 kind="ayf"（含 media_key，续载重抓选集按列表序定位目标集
 --   的 uniqueID——uniqueID 每集独立且与集数无规律，必须重查），main.lua 的
 --   dandanplay_flow 按 kind 分发

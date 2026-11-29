@@ -362,6 +362,9 @@ function provider_label_from_url(url)
         ["api.animeko.org"] = "animeko",
         ["mddcloud.com.cn"] = "埋堆堆",
         ["lanerc.life"] = "OmoFun",
+        ["yfsp.tv"] = "爱壹帆",
+        ["iyf.tv"] = "爱壹帆",
+        ["/api/v2/comment/"] = "ddp",
     }
     for host, label in pairs(host_map) do
         if url:find(host, 1, true) then return label end

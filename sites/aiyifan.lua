@@ -1,7 +1,8 @@
--- 爱壹帆（yfsp.tv）直连弹幕加载器（App API 逆向链路，签名与接口细节见 modules/aiyifan_parse.lua）
--- 规范源 URL https://www.yfsp.tv/play/{mediaKey}?id={episodeKey}&videoId={uniqueID}&videoType=n
---   （apis/aiyifan_search.lua 产出；站点原生集数链接不带 videoId——用户粘贴时经
---   VideoDetails 接口补齐 uniqueID，每次加载一次轻量 GET，无 AcFun 式映射缓存）
+-- 爱壹帆直连弹幕加载器（App API 逆向链路，签名与接口细节见 modules/aiyifan_parse.lua）
+-- 站点域名为 www.iyf.tv；规范源 URL https://www.yfsp.tv/play/{mediaKey}?id={episodeKey}&videoId={uniqueID}&videoType=n
+--   为插件内固定标识（apis/aiyifan_search.lua 产出），用户粘贴 iyf.tv / yfsp.tv 两种域名的
+--   播放页链接均可识别；站点原生集数链接不带 videoId——用户粘贴时经
+--   VideoDetails 接口补齐 uniqueID，每次加载一次轻量 GET，无 AcFun 式映射缓存
 -- 单级磁盘缓存：ayf:{mediaKey}:{videoId} → GetBarrages 原始 JSON（读回走同一 parse 路径）
 -- 本文件同时持有 App 签名客户端（密钥引导 + 签名请求）并以全局 ayf_signed_get /
 --   ayf_signed_post 暴露给 apis/aiyifan_search.lua（搜索/选集共用同一内存密钥缓存；
@@ -175,9 +176,15 @@ end
 -- 从 URL 提取 {media_key, episode_key, video_id, video_type}：
 --   /play/{mediaKey}?id=&videoId=&videoType=（多捕获须分开赋值——or 链会截断首值）
 -- 站点原生链接（www/m 等子域 /play/{mediaKey}?id={episodeKey}）缺 videoId 由调用方补齐
+-- iyf.tv 为站点域名，yfsp.tv 为既有源标识域名，两者等价识别
+local SITE_HOSTS = { "yfsp%.tv", "iyf%.tv" }
 local function extract_ids(url)
     local u = tostring(url or '')
-    local mk = u:match("yfsp%.tv/play/([%w%-_]+)")
+    local mk
+    for _, host in ipairs(SITE_HOSTS) do
+        mk = u:match(host .. "/play/([%w%-_]+)")
+        if mk then break end
+    end
     if not mk then return nil end
     return {
         media_key = mk,
@@ -341,11 +348,25 @@ function prefetch_aiyifan_danmaku(media_key, video_id, video_type, callback)
     end)
 end
 
-require("modules/source_duration").register("yfsp%.tv/play/",function(url,callback)
+local function query_web_duration(url,callback)
     local ids=extract_ids(url)
     if not ids then callback(nil);return end
     local function query() require("modules/aiyifan_web").query(ids,callback) end
-    if ids.episode_key then query();return end
+    if ids.episode_key then
+        -- 站点原生链接不带 videoId：先经详情接口补齐 uniqueID（与弹幕加载同一请求），
+        -- 网页返回的分集身份才能按 videoId 核对；补齐失败则退回 episodeKey 核对
+        if not ids.video_id then
+            ayf_signed_get(DETAILS_PATH,{
+                {"mediaKey",ids.media_key},{"videoType",ids.video_type or "1"},{"episodeKey",ids.episode_key},
+            },function(d)
+                local parsed=d and aparse.parse_details(d) or nil
+                if parsed and parsed.ok then ids.video_id=tostring(parsed.video_id) end
+                query()
+            end)
+            return
+        end
+        query();return
+    end
     ayf_signed_post("/api/Video/VideoChooseGather",{mediaKey=ids.media_key},function(data)
         local parsed=aparse.parse_episodes(data)
         for _,ep in ipairs(parsed.episodes) do
@@ -357,4 +378,5 @@ require("modules/source_duration").register("yfsp%.tv/play/",function(url,callba
         end
         callback(nil,{reason="未能按已匹配视频 ID 定位分集"})
     end)
-end)
+end
+for _,host in ipairs(SITE_HOSTS) do require("modules/source_duration").register(host.."/play/",query_web_duration) end

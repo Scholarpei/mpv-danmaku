@@ -22,7 +22,7 @@ local function show(title,items)
  else show_message('没有可用的菜单框架',3) end
 end
 local function label(url)
- local s=DANMAKU.sources[url];return s and (s.provider or url) or url
+ local s=DANMAKU.sources[url];return s and s.provider or (type(provider_label_from_url)=='function' and provider_label_from_url(url)) or url
 end
 local function fmt(t) return string.format('%02d:%05.2f',math.floor(t/60),t%60) end
 local function entries(url)

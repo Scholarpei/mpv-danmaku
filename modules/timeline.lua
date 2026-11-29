@@ -114,7 +114,7 @@ function M.prepare(opts)
     s.timeline_relation_detail='仅'..count..'条弹幕，至少需要6个独立同文匹配；保留原时间'
    elseif best then
     local peer=best.a==u and best.b or best.a
-    local label=context.sources[peer].provider or peer
+    local label=context.sources[peer].provider or (type(provider_label_from_url)=='function' and provider_label_from_url(peer)) or peer
     s.timeline_relation_detail=string.format('与%s：%d个独立匹配，重合%.0f%%，偏移集中%.0f%%；%s；保留原时间',label,best.independent,(best.overlap or 0)*100,(best.concentration or 0)*100,best.reason)
    else s.timeline_relation_detail='没有其他可比对源；保留原时间' end
    if g.conflict then s.timeline_relation_status='源间关联冲突';s.timeline_relation_detail=g.anchor_conflict and '人工锚点冲突，请删除矛盾校准后重试' or '关联冲突，待确认' end

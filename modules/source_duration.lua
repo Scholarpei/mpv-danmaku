@@ -113,7 +113,7 @@ function M.info(key)
         reason="尚未取得对应播放媒体时长"
     elseif tostring(key):match("lanerc%.[%w]+/vod/") then
         reason="详情无时长；加密播放元数据尚未接入解析"
-    elseif tostring(key):match("yfsp%.tv/play/") then
+    elseif tostring(key):match("yfsp%.tv/play/") or tostring(key):match("iyf%.tv/play/") then
         reason="尚未取得对应网页播放时长"
     end
     return {reason=reason}

@@ -1,9 +1,9 @@
--- 爱壹帆（yfsp.tv）App API 签名与搜索/选集/详情/弹幕的纯解析函数
+-- 爱壹帆 App API 签名与搜索/选集/详情/弹幕的纯解析函数
 -- （除 mp.utils 零 mp 依赖，单测直打；md5 照 modules/maiduidui_parse.lua 先例）
 -- 调用方：apis/aiyifan_search.lua、sites/aiyifan.lua（网络与密钥引导状态机在后者）
 --
 -- 接口形态（2026-10-13 实测，见 tests/fixtures/ayf_*）：
---   Base https://api.tripdata.app/（接口域与站点 www.yfsp.tv 分离）；响应信封
+--   Base https://api.tripdata.app/（接口域与站点 www.iyf.tv 分离）；响应信封
 --     {ret=200, data={…}, msg}，成功判据 ret===200；弹幕接口错误 videoId 与无弹幕
 --     同口径（ret=200 且 list=[]），不可区分、均按合法空处理
 --   签名（App com.ppde.ppcd v1.7.8 逆向，参考 danmu_api aiyifan-util.js）：

@@ -184,7 +184,7 @@ function get_danmaku_fallback(query)
         return
     end
 
-    if query:find('yfsp.tv') then
+    if query:find('yfsp.tv') or query:find('iyf.tv') then
         load_danmaku_for_aiyifan(query, dispatch_result)
         return
     end
@@ -1074,7 +1074,7 @@ function add_danmaku_source_online(query, from_menu)
     if type(query) == "string" and (query:find("animeko%.org") or query:find("mddcloud%.com%.cn")
         or query:find("acfun%.cn") or query:find("ezdmw%.org") or query:find("ezdmw%.com")
         or query:find("girigirilove%.com") or query:find("girigirilove%.icu")
-        or query:find("yfsp%.tv") or query:find("tripdata%.app")
+        or query:find("yfsp%.tv") or query:find("iyf%.tv") or query:find("tripdata%.app")
         or query:find("cycani%.org") or query:find("lanerc%.life")) then
         get_danmaku_fallback(query)
         return
