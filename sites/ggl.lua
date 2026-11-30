@@ -3,10 +3,10 @@
 --   （apis/ggl_search.lua 产出；海外备用域 girigirilove.icu 与 www. 等子域均认并
 --   规范化到 ani.girigirilove.com 取数）
 -- 单级磁盘缓存：ggl:{GVid}-{src}-{ep} → getScrolling 原始 JSON（读回走同一 parse 路径）
--- 加载链：TTL 命中零网络直载 → 未命中先取播放页解 player_aaaa 出裸 m3u8
---   （encrypt 0/1/2 三档，实测全站 2=base64+percent）再 POST getScrolling（弹幕接口
---   按资源名模糊匹配，繁/简线路实测同池；缓存键仍带线路 src，防站方后续分池时串台）
---   → 播放页请求失败 / 弹幕网络失败 / 接口错误（code≠1、非 JSON）均 get_stale 过期
+-- 加载链：TTL 命中零网络直载 → 未命中先取线路表（Vod/get_detail，站方 SPA 同源 JSON
+--   接口，全番线路/集/播放地址一跳拿全）按 (src, ep) 定位该线路集的播放地址，再 POST
+--   getScrolling（弹幕按播放地址精确取池，繁/简线路为独立池；缓存键带线路 src 不串台）
+--   → 线路表请求失败 / 弹幕网络失败 / 接口错误（code≠1、非 JSON）均 get_stale 过期
 --   缓存兜底（断网可看，OSD「网络失败，已使用过期弹幕缓存」）
 -- 成功且解析非空写缓存；合法空结果（code=1 且 info=[]，该集确无弹幕）不缓存
 -- （合法空与接口错误两口径区分——后者走过期兜底，前者如实提示无弹幕）
@@ -16,9 +16,9 @@ local utils = require("mp.utils")
 local gparse = require("modules/ggl_parse")
 local dcache = require("modules/danmaku_cache")
 
-local BASE = "https://ani.girigirilove.com"
-local PLAY_PAGE = BASE .. "/playGV"
-local DANMAKU_API = "https://m3u8.girigirilove.com/api.php/Scrolling/getScrolling"
+local API = "https://m3u8.girigirilove.com/api.php"
+local DETAIL_API = API .. "/Vod/get_detail?vod_id="
+local DANMAKU_API = API .. "/Scrolling/getScrolling"
 local UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
 
 local function append_common(args)
@@ -69,17 +69,18 @@ local function build_output(comments)
     return output_table
 end
 
--- GET 播放页 HTML：网络层失败/空响应 callback(nil)，有响应 callback(out)
-local function fetch_play_page(gv, src, ep, callback)
+-- GET 线路表 JSON：网络层失败/空响应 callback(nil)，有响应 callback(out)
+local function fetch_detail(gv, callback)
     local args = {
         'curl', '-L', '-s', '--ssl-no-revoke', '--compressed',
         '--user-agent', UA,
+        '-H', 'Accept: application/json',
     }
     append_common(args)
-    table.insert(args, ("%s%s-%s-%s/"):format(PLAY_PAGE, gv, src, ep))
+    table.insert(args, DETAIL_API .. tostring(gv))
     call_cmd_async_with_timeout(args, 15, function(err, out)
         if err or not out or out == '' then
-            msg.warn('girigirilove 播放页请求失败: ' .. tostring(err))
+            msg.warn('girigirilove 线路表请求失败 gv=' .. tostring(gv) .. ': ' .. tostring(err))
             callback(nil)
             return
         end
@@ -87,34 +88,58 @@ local function fetch_play_page(gv, src, ep, callback)
     end)
 end
 
--- (gv, src, ep) → 裸 m3u8（每次现取播放页解 player_aaaa；无中间缓存——播放页仅一次
--- 轻量 GET，TTL 弹幕缓存命中时整链零网络）。网络/解析失败 callback(nil)
-local function resolve_m3u8(gv, src, ep, callback)
-    fetch_play_page(gv, src, ep, function(html)
-        if not html then
+-- GV号 → 线路表 [{label, episodes={{gv, src, ep, label, url}}}]（全局：apis/ggl_search.lua
+-- 菜单/续载/预取与本文件加载链共用；每次现取，无中间缓存——TTL 弹幕缓存命中时整链
+-- 零网络）。网络/解析失败 callback(nil)（整体失败，不交付半截表）
+function fetch_ggl_lines(gv, callback)
+    gv = tostring(gv or '')
+    fetch_detail(gv, function(raw)
+        if not raw then
             callback(nil)
             return
         end
-        local parsed = gparse.parse_player(html)
+        local parsed = gparse.parse_detail(raw)
         if not parsed.ok then
-            msg.warn('girigirilove 播放页解析失败 gv=' .. tostring(gv)
-                .. '-' .. tostring(src) .. '-' .. tostring(ep))
+            msg.warn('girigirilove 线路表解析失败 gv=' .. gv)
             callback(nil)
             return
         end
-        callback(parsed.m3u8)
+        callback(parsed.lines)
+    end)
+end
+
+-- (gv, src, ep) → 该线路集的播放地址（经线路表精确定位；线路表无该线路集或网络/解析
+-- 失败 callback(nil)）
+local function resolve_media(gv, src, ep, callback)
+    fetch_ggl_lines(gv, function(lines)
+        if not lines then
+            callback(nil)
+            return
+        end
+        local want_src, want_ep = tonumber(src), tonumber(ep)
+        for _, line in ipairs(lines) do
+            for _, e in ipairs(line.episodes) do
+                if e.src == want_src and e.ep == want_ep then
+                    callback(e.url)
+                    return
+                end
+            end
+        end
+        msg.warn('girigirilove 线路表无该线路集 gv=' .. tostring(gv)
+            .. '-' .. tostring(src) .. '-' .. tostring(ep))
+        callback(nil)
     end)
 end
 
 -- POST getScrolling：网络层失败/空响应 callback(nil)，有响应 callback(out)（含合法空）
--- m3u8 已在解析层校验为纯安全 ASCII（无引号/反斜杠），直接拼 JSON body 无需转义
-local function fetch_danmaku(m3u8, callback)
+-- body 经 utils.format_json 生成（播放地址含引号/反斜杠等亦正确转义）
+local function fetch_danmaku(url, callback)
     local args = {
         'curl', '-L', '-s', '--ssl-no-revoke', '--compressed',
         '--user-agent', UA,
         '-H', 'Content-Type: application/json',
         '-X', 'POST',
-        '-d', '{"play_url":"' .. m3u8 .. '"}',
+        '-d', utils.format_json({ play_url = url }),
     }
     append_common(args)
     table.insert(args, DANMAKU_API)
@@ -165,7 +190,7 @@ function load_danmaku_for_ggl(path, callback)
         dcache.remove(key)
     end
 
-    -- 播放页与弹幕接口任一环节失败（含接口错误）均按网络失败口径走过期缓存兜底（断网可看）
+    -- 线路表与弹幕接口任一环节失败（含接口错误）均按网络失败口径走过期缓存兜底（断网可看）
     local function try_stale()
         local stale = dcache.get_stale(key)
         local parsed = stale and parse_payload(stale.payload) or nil
@@ -177,13 +202,13 @@ function load_danmaku_for_ggl(path, callback)
         end
     end
 
-    -- 2) 先取播放页解裸 m3u8，再 POST 弹幕
-    resolve_m3u8(gv, src, ep, function(m3u8)
-        if not m3u8 then
+    -- 2) 先取线路表定位播放地址，再 POST 弹幕
+    resolve_media(gv, src, ep, function(media)
+        if not media then
             try_stale()
             return
         end
-        fetch_danmaku(m3u8, function(raw)
+        fetch_danmaku(media, function(raw)
             if raw == nil then
                 try_stale()
                 return
@@ -215,12 +240,12 @@ function prefetch_ggl_danmaku(gv, src, ep, callback)
     callback = callback or function() end
     local key = danmaku_key(gv, src, ep)
     if dcache.get(key) then callback(true) return end
-    resolve_m3u8(gv, src, ep, function(m3u8)
-        if not m3u8 then
+    resolve_media(gv, src, ep, function(media)
+        if not media then
             callback(false)
             return
         end
-        fetch_danmaku(m3u8, function(raw)
+        fetch_danmaku(media, function(raw)
             -- 与正式路径同口径：网络失败/接口错误/合法空结果均不缓存
             local parsed = raw and parse_payload(raw) or nil
             if not parsed or #parsed.comments == 0 then
@@ -236,8 +261,8 @@ end
 local function query_video_duration(url,callback)
     local gv,src,ep=extract_ids(url)
     if not gv then callback(nil);return end
-    resolve_m3u8(gv,src,ep,function(media)
-        if not media then callback(nil,{reason="播放页未提供可读取的媒体地址"});return end
+    resolve_media(gv,src,ep,function(media)
+        if not media then callback(nil,{reason="线路表未提供可读取的媒体地址"});return end
         require("modules/media_duration").query(media,function(n,reason) callback(n,{reason=reason}) end)
     end)
 end

@@ -1,9 +1,9 @@
 -- girigirilove（girigiri愛動漫）关键词搜索流程（搜索后缀 |ggl）
--- 接口（全部 ani.girigirilove.com，大陆直连，见 modules/ggl_parse.lua）：
---   /index.php/ajax/suggest?mid=1&wd=<kw>（站内搜索框自动补全端点，公开 JSON；
---   HTML 搜索页配反爬 bot 恒空不可用）→ 条目 {id=GV号, name} →
---   选条目后抓 /GV{GV号}/ 集数列表（首条非空线路——弹幕接口按资源名模糊匹配，
---   繁/简线路实测同池，线路选择不影响弹幕内容）渲染选集菜单 →
+-- 接口（m3u8.girigirilove.com/api.php 站方 SPA 同源 JSON，大陆直连，见
+-- modules/ggl_parse.lua）：
+--   /Vod/get_list?vod_name=<kw>（公开 JSON，curl 直达）→ 条目 {vod_id=GV号, vod_name,
+--   vod_year, vod_remarks} → 选条目后经 sites/ggl.lua fetch_ggl_lines 拉
+--   /Vod/get_detail 线路表（选集菜单列首条非空线路；各线路为独立弹幕池）→
 --   选集后拼 https://ani.girigirilove.com/playGV{GV}-{线路src}-{集ep}/ 规范 URL 交给
 --   add_danmaku_source 现有管线（girigirilove 域名跳过 extcomment 直连 sites/ggl.lua）
 -- 历史续载：DANMAKU.extra 记 kind="ggl"（含 gv_id/src/title，续载重抓线路表按集数号
@@ -14,9 +14,7 @@ local msg = require("mp.msg")
 local utils = require("mp.utils")
 local gparse = require("modules/ggl_parse")
 
-local BASE = "https://ani.girigirilove.com"
-local SUGGEST_URL = BASE .. "/index.php/ajax/suggest?mid=1&wd="
-local DETAIL_PAGE = BASE .. "/GV"
+local SEARCH_API = "https://m3u8.girigirilove.com/api.php/Vod/get_list?vod_name="
 local UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
 
 local function build_get_args(url)
@@ -49,25 +47,12 @@ end
 
 -- ============ 选集列表（菜单与续载共用） ============
 
--- GV号 → 线路表 [{label, episodes}]（网络/解析失败 callback(nil)）
-local function fetch_ggl_lines(gv_id, callback)
-    fetch_page(DETAIL_PAGE .. tostring(gv_id) .. "/", 15, function(html)
-        if not html then
-            callback(nil)
-            return
-        end
-        local parsed = gparse.parse_detail(html)
-        if not parsed.ok then
-            callback(nil)
-            return
-        end
-        callback(parsed.lines)
-    end)
-end
+-- GV号 → 线路表 [{label, episodes}]：全局 fetch_ggl_lines 由 sites/ggl.lua 提供
+-- （菜单 / 历史续载 / 预取 / 加载链同一取数口径；网络/解析失败 callback(nil)）
 
 -- 线路表中定位目标集：优先指定线路（续载原线路），其缺该集时落其他线路
--- （弹幕按资源名模糊匹配同池，线路差异不影响弹幕内容，保命优先）
--- → {gv, src, ep} 或 nil
+-- （各线路为独立弹幕池，保命优先；标题取自实际命中条目）
+-- → {gv, src, ep, label} 或 nil
 local function find_episode(lines, prefer_src, ep)
     local fallback
     for _, line in ipairs(lines) do
@@ -157,13 +142,17 @@ end
 
 -- ============ 搜索 ============
 
--- 搜索解析结果 → menu_anime 条目（|ggl 单源流与聚合搜索共用）
+-- 搜索解析结果 → menu_anime 条目（|ggl 单源流与聚合搜索共用）；hint 带年份与
+-- 更新备注（完结 / 更新至NN集…），缺省项跳过
 function build_ggl_search_items(parsed_items)
     local items = {}
     for _, it in ipairs(parsed_items) do
+        local parts = { "girigiri", "番剧" }
+        if it.year and it.year ~= "" then parts[#parts + 1] = it.year end
+        if it.remarks and it.remarks ~= "" then parts[#parts + 1] = it.remarks end
         items[#items + 1] = {
             title = it.title ~= "" and it.title or ("girigiri " .. it.gv_id),
-            hint = "girigiri | 番剧",
+            hint = table.concat(parts, " | "),
             value = { "script-message-to", mp.get_script_name(), "get-ggl-event",
                 it.gv_id, it.title },
         }
@@ -173,7 +162,8 @@ end
 
 -- 仅取数：搜索异步请求；callback(items, err)，返回取消函数
 function fetch_ggl_search(query, callback, timeout)
-    return fetch_page(SUGGEST_URL .. url_encode(query), timeout or 15, function(raw)
+    return fetch_page(SEARCH_API .. url_encode(query) .. "&offset=0&limit=24",
+        timeout or 15, function(raw)
         if not raw then
             callback(nil, "请求失败")
             return
@@ -269,7 +259,8 @@ mp.register_script_message("get-ggl-event", function(gv_id, title)
             return
         end
 
-        -- 弹幕按资源名模糊匹配同池：取首条非空线路即可（ezdmw 主线线路同口径）
+        -- 选集菜单列首条非空线路（ezdmw 主线线路同口径；各线路为独立弹幕池，
+        -- 续载按 DANMAKU.extra.src 回原线路）
         local line = lines[1]
         for _, l in ipairs(lines) do
             if #l.episodes > 0 then

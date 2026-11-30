@@ -224,7 +224,7 @@ local steps = {
                 and st.items[3].active == true and st.items[3].hint == "已添加")
         check("4e 原地刷新走 update-menu", sent[#sent] ~= nil and sent[#sent].cmd == "update-menu")
 
-        -- ===== girigirilove：番剧集数换选（规范 URL 直达播放页，带 线路src-集ep）=====
+        -- ===== girigirilove：番剧集数换选（规范 URL，带 线路src-集ep）=====
         local g_items = {
             { title = "↩️ 返回搜索结果",
                 value = { "script-message-to", "uosc", "open-menu", "{}" },

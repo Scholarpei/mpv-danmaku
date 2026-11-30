@@ -1,5 +1,5 @@
--- girigirilove 搜索/详情页/播放页/弹幕 JSON 解析单元测试
--- （基于 2026-10-13 实抓的 tests/fixtures/ggl_* 样本）
+-- girigirilove 搜索/线路表/弹幕 JSON 解析单元测试
+-- （基于 2026-11-30 实抓的 tests/fixtures/ggl_*.json 样本）
 -- 运行：mpv.com --idle=once --no-config --script=<本文件路径>
 -- 退出码非 0 或输出含 FAIL 即失败
 
@@ -9,7 +9,6 @@ local root = script_dir:match("^(.*)[/\\]") or "."
 package.path = root .. "/?.lua;" .. package.path
 
 local gparse = require("modules/ggl_parse")
-local b64 = require("modules/base64")
 local utils = require("mp.utils")
 
 local function read_file(name)
@@ -29,45 +28,68 @@ local function check(name, cond, detail)
     end
 end
 
-do -- parse_search：JOJO 关键词 ajax/suggest（7 条，id 即 GV 号）
-    local parsed = gparse.parse_search(read_file("ggl_suggest.json"))
+do -- parse_search：JOJO 关键词 Vod/get_list（8 条，vod_id 即 GV 号）
+    local parsed = gparse.parse_search(read_file("ggl_search.json"))
     check("搜索 ok", parsed.ok)
-    check("搜索条目数=7", #parsed.items == 7, ("got %d"):format(#parsed.items))
+    check("搜索条目数=8", #parsed.items == 8, ("got %d"):format(#parsed.items))
     check("首条目 gv_id=26868", parsed.items[1].gv_id == "26868", tostring(parsed.items[1].gv_id))
-    check("首条目标题", parsed.items[1].title == "JOJO的奇妙冒险 飙马野郎", parsed.items[1].title)
-    check("第二条目 gv_id=7141", parsed.items[2].gv_id == "7141", tostring(parsed.items[2].gv_id))
-    check("末条目 gv_id=201", parsed.items[7].gv_id == "201", tostring(parsed.items[7].gv_id))
-    -- 无结果：code=1 total=0 list=[] → ok 且空表（与接口错误区分）
-    check("空结果按无结果处理", gparse.parse_search(read_file("ggl_suggest_empty.json")).ok
-        and #gparse.parse_search(read_file("ggl_suggest_empty.json")).items == 0)
-    -- code≠1（参数错误 1001）为接口错误
-    check("code≠1 接口错误", gparse.parse_search('{"code":1001,"msg":"参数错误"}').ok == false)
-    check("非 JSON 安全", gparse.parse_search("<html>err</html>").ok == false)
+    check("首条目标题/年份/备注", parsed.items[1].title == "JOJO的奇妙冒险 飙马野郎"
+        and parsed.items[1].year == "2026" and parsed.items[1].remarks == "完结",
+        utils.format_json(parsed.items[1]))
+    check("第二条目 gv_id=765", parsed.items[2].gv_id == "765", tostring(parsed.items[2].gv_id))
+    check("末条目 gv_id=7141", parsed.items[8].gv_id == "7141", tostring(parsed.items[8].gv_id))
+    -- 备注可为空串（岸边露伴一动也不动）
+    check("备注可为空串", (function()
+        for _, it in ipairs(parsed.items) do
+            if it.gv_id == "25450" then return it.remarks == "" and it.year == "2020" end
+        end
+        return false
+    end)())
+    -- 无结果：code=1 total=0 rows=[] → ok 且空表（与接口错误区分）
+    local empty = gparse.parse_search(read_file("ggl_search_empty.json"))
+    check("空结果按无结果处理", empty.ok and #empty.items == 0)
+    -- code≠1 为接口错误
+    check("code≠1 接口错误", gparse.parse_search('{"code":0,"msg":"参数错误"}').ok == false)
+    check("非 JSON（SPA 壳）安全",
+        gparse.parse_search('<!doctype html><html lang="zh-CN"><head></head></html>').ok == false)
     check("空入参安全", gparse.parse_search("").ok == false)
     check("非字符串安全", gparse.parse_search(nil).ok == false)
     -- 同 id 去重
-    local dup = gparse.parse_search('{"code":1,"list":[{"id":1,"name":"a"},{"id":1,"name":"b"}]}')
+    local dup = gparse.parse_search(
+        '{"code":1,"info":{"rows":[{"vod_id":1,"vod_name":"a"},{"vod_id":1,"vod_name":"b"}]}}')
     check("同 id 去重", dup.ok and #dup.items == 1 and dup.items[1].title == "a")
+    -- 缺 rows 视为无结果（code=1 已表示流程成功）
+    local norows = gparse.parse_search('{"code":1,"info":{}}')
+    check("缺 rows 按无结果处理", norows.ok and #norows.items == 0)
 end
 
-do -- parse_detail：JOJO 飙马野郎详情页（2 线路 繁中/简中 × 4 集）
-    local parsed = gparse.parse_detail(read_file("ggl_detail.html"))
-    check("详情 ok", parsed.ok)
+do -- parse_detail：JOJO 飙马野郎线路表（2 线路 繁中/简中 × 11 集）
+    local parsed = gparse.parse_detail(read_file("ggl_detail.json"))
+    check("线路表 ok", parsed.ok)
     check("线路数=2", #parsed.lines == 2, ("got %d"):format(#parsed.lines))
-    -- 线路标签取自 anthology-tab（页头导航 日番/电影 等同为 swiper-slide，不锚定会混入）
-    check("线路标签 繁中/简中", parsed.lines[1].label == "繁中" and parsed.lines[2].label == "简中",
+    check("线路标签 繁中/简中（cht/chs 映射）",
+        parsed.lines[1].label == "繁中" and parsed.lines[2].label == "简中",
         parsed.lines[1].label .. "/" .. tostring(parsed.lines[2] and parsed.lines[2].label))
-    check("首线路 4 集", #parsed.lines[1].episodes == 4, ("got %d"):format(#parsed.lines[1].episodes))
+    check("首线路 11 集", #parsed.lines[1].episodes == 11,
+        ("got %d"):format(#parsed.lines[1].episodes))
     local e1 = parsed.lines[1].episodes[1]
     check("首集 gv/src/ep=26868/1/1", e1.gv == "26868" and e1.src == 1 and e1.ep == 1,
         utils.format_json(e1))
     check("首集标签 先行01", e1.label == "先行01", tostring(e1.label))
+    check("首集播放地址（繁中 m3u8）", e1.url
+        == "https://akua.girigirilove.com/zijian/oldanime/2026/04/cht/JoJosBizarreAdventureS6CHT/01/playlist.m3u8",
+        tostring(e1.url))
     check("第2集标签 02", parsed.lines[1].episodes[2].label == "02",
         tostring(parsed.lines[1].episodes[2].label))
-    check("次线路 src=2 同 4 集", #parsed.lines[2].episodes == 4
+    check("次线路 src=2 同 11 集", #parsed.lines[2].episodes == 11
         and parsed.lines[2].episodes[1].src == 2 and parsed.lines[2].episodes[1].ep == 1,
         utils.format_json(parsed.lines[2].episodes[1]))
-    -- 页面顺序升序即正片序（集数号递增）
+    -- 简中线路首集地址无 cht 段——两线路播放地址不同（弹幕接口按地址取池，独立池；
+    -- 缓存键带线路 src 不串台）
+    check("次线路首集播放地址（简中 m3u8，与繁中不同）", parsed.lines[2].episodes[1].url
+        == "https://akua.girigirilove.com/zijian/oldanime/2026/04/JoJosBizarreAdventureS6/01/playlist.m3u8"
+        and parsed.lines[2].episodes[1].url ~= e1.url, tostring(parsed.lines[2].episodes[1].url))
+    -- 接口顺序升序即正片序（集数号递增）
     check("全线路集数升序", (function()
         for _, line in ipairs(parsed.lines) do
             for i = 2, #line.episodes do
@@ -78,19 +100,28 @@ do -- parse_detail：JOJO 飙马野郎详情页（2 线路 繁中/简中 × 4 �
     end)())
 end
 
-do -- parse_detail：冷门番 罗梅莉亚战记（2 线路 × 2 集，标签纯数字 01/02）
-    local parsed = gparse.parse_detail(read_file("ggl_detail_cold.html"))
+do -- parse_detail：罗梅莉亚战记（简中 9 集 + 繁中 3 集，标签纯数字 01/02…）
+    local parsed = gparse.parse_detail(read_file("ggl_detail_cold.json"))
     check("冷门番 ok", parsed.ok)
-    check("冷门番 2 线路各 2 集", #parsed.lines == 2
-        and #parsed.lines[1].episodes == 2 and #parsed.lines[2].episodes == 2)
+    check("冷门番 2 线路 简中 9 集 / 繁中 3 集", #parsed.lines == 2
+        and #parsed.lines[1].episodes == 9 and #parsed.lines[2].episodes == 3,
+        ("lines %d"):format(#parsed.lines))
     local e1 = parsed.lines[1].episodes[1]
     check("冷门番首集 gv/src/ep=27224/1/1 标签 01",
         e1.gv == "27224" and e1.src == 1 and e1.ep == 1 and e1.label == "01",
         utils.format_json(e1))
+    -- 线路顺序随接口 vod_play_from（chs 在前），src 即线路索引
+    check("冷门番线路顺序随接口（chs 在前）",
+        parsed.lines[1].label == "简中" and parsed.lines[2].label == "繁中",
+        parsed.lines[1].label .. "/" .. tostring(parsed.lines[2].label))
+    local e23 = parsed.lines[2].episodes[3]
+    check("繁中线路末集 ep=3 地址", e23.src == 2 and e23.ep == 3 and e23.url
+        == "https://akua.girigirilove.com/zijian/oldanime/2026/10/cht/RomeliaSenkiCHT/03/playlist.m3u8",
+        utils.format_json(e23))
 end
 
 do -- parse_detail：剧场版 银魂 吉原大炎上（2 线路 × 1 集，标签 1080P）
-    local parsed = gparse.parse_detail(read_file("ggl_detail_movie.html"))
+    local parsed = gparse.parse_detail(read_file("ggl_detail_movie.json"))
     check("剧场版 ok", parsed.ok)
     check("剧场版 2 线路各 1 集", #parsed.lines == 2
         and #parsed.lines[1].episodes == 1 and #parsed.lines[2].episodes == 1)
@@ -98,71 +129,74 @@ do -- parse_detail：剧场版 银魂 吉原大炎上（2 线路 × 1 集，标�
     check("剧场版首集 gv=27164 标签 1080P",
         e1.gv == "27164" and e1.src == 1 and e1.ep == 1 and e1.label == "1080P",
         utils.format_json(e1))
+    -- 剧场版：单集无 {集} 段
+    check("剧场版 m3u8 无集数段", e1.url
+        == "https://akua.girigirilove.com/zijian/oldanime/2026/07/cht/GintamaYoshiwarainFlamesCHT/playlist.m3u8",
+        tostring(e1.url))
+end
+
+do -- parse_detail：异兽魔都 第一季（单线路 13 集含 OVA，mp4 地址）
+    local parsed = gparse.parse_detail(read_file("ggl_detail_mp4.json"))
+    check("单线路 ok", parsed.ok and #parsed.lines == 1 and parsed.lines[1].label == "简中",
+        ("lines %d"):format(#parsed.lines))
+    check("单线路 13 集", #parsed.lines[1].episodes == 13,
+        ("got %d"):format(#parsed.lines[1].episodes))
+    check("首集 mp4 地址", parsed.lines[1].episodes[1].url
+        == "https://ana.girigirilove.com/zijian/anime/2024/0219/Dorohedoro/01.mp4",
+        tostring(parsed.lines[1].episodes[1].url))
+    check("末集标签 OVA", parsed.lines[1].episodes[13].label == "OVA"
+        and parsed.lines[1].episodes[13].ep == 13, utils.format_json(parsed.lines[1].episodes[13]))
 end
 
 do -- parse_detail：合成边界
-    check("空页面安全", gparse.parse_detail("<html></html>").ok == false)
+    check("空入参安全", gparse.parse_detail("").ok == false)
     check("非字符串安全", gparse.parse_detail(nil).ok == false)
-    -- tab 缺失时线路标签兜底「线路N」
-    local notab = gparse.parse_detail('<div class="anthology-list top20"><div class="anthology-list-box">'
-        .. '<ul class="anthology-list-play size"><li><a class="hide" href="/playGV9-1-1/">01</a></li>'
-        .. '</ul></div></div>')
-    check("tab 缺失标签兜底", notab.ok and #notab.lines == 1 and notab.lines[1].label == "线路1",
-        utils.format_json(notab.lines))
-    -- 集数链接带尾斜杠两种写法均可
-    check("无尾斜杠链接也匹配", (function()
-        local p = gparse.parse_detail('<ul class="anthology-list-play"><li>'
-            .. '<a href="/playGV5-2-3">03</a></li></ul>')
-        return p.ok and p.lines[1].episodes[1].gv == "5"
-            and p.lines[1].episodes[1].src == 2 and p.lines[1].episodes[1].ep == 3
-    end)())
-end
-
-do -- parse_player：JOJO ep1 播放页（player_aaaa encrypt=2 → base64+percent 解出裸 m3u8）
-    local parsed = gparse.parse_player(read_file("ggl_play_l1.html"))
-    check("播放页 ok", parsed.ok)
-    check("m3u8 解码（繁中线路）", parsed.m3u8
-        == "https://akua.girigirilove.com/zijian/oldanime/2026/04/cht/JoJosBizarreAdventureS6CHT/01/playlist.m3u8",
-        tostring(parsed.m3u8))
-    check("from=cht", parsed.from == "cht", tostring(parsed.from))
-    -- 简中线路（from=chs）：m3u8 路径无 cht/ 段——两线路播放地址不同（弹幕接口按资源名
-    -- 模糊匹配同池，缓存键仍带线路 src 防串台）
-    local p2 = gparse.parse_player(read_file("ggl_play_l2.html"))
-    check("简中线路 ok", p2.ok and p2.from == "chs")
-    check("简中线路 m3u8（与繁中不同）", p2.m3u8
-        == "https://akua.girigirilove.com/zijian/oldanime/2026/04/JoJosBizarreAdventureS6/01/playlist.m3u8"
-        and p2.m3u8 ~= parsed.m3u8, tostring(p2.m3u8))
-    -- 剧场版：单集无 {集} 段
-    local pm = gparse.parse_player(read_file("ggl_play_movie.html"))
-    check("剧场版 m3u8 无集数段", pm.ok and pm.m3u8
-        == "https://akua.girigirilove.com/zijian/oldanime/2026/07/cht/GintamaYoshiwarainFlamesCHT/playlist.m3u8",
-        tostring(pm.m3u8))
-end
-
-do -- parse_player：合成边界（encrypt 0/1 档、安全校验、缺字段）
-    local plain = "https://test.example/anime/2026/01/cht/StubCHT/01/playlist.m3u8"
-    -- encrypt=0 明文直传
-    local h0 = '<script>var player_aaaa={"flag":"play","encrypt":0,"url":"' .. plain
-        .. '","from":"DB","id":"9"};</script>'
-    local p0 = gparse.parse_player(h0)
-    check("encrypt=0 明文", p0.ok and p0.m3u8 == plain and p0.from == "DB")
-    -- encrypt=1 纯 base64
-    local h1 = '<script>player_aaaa={"flag":"play","encrypt":1,"url":"' .. b64.encode(plain)
-        .. '","from":"cht","id":"9"};</script>'
-    local p1 = gparse.parse_player(h1)
-    check("encrypt=1 base64", p1.ok and p1.m3u8 == plain)
-    -- encrypt=2 base64(percent)：站方为逐字符 %XX 全编码（含字母数字也编码）
-    local pct = plain:gsub(".", function(c) return string.format("%%%02X", c:byte()) end)
-    local h2 = '<script>player_aaaa={"flag":"play","encrypt":2,"url":"' .. b64.encode(pct)
-        .. '","from":"chs","id":"9"};</script>'
-    local p2 = gparse.parse_player(h2)
-    check("encrypt=2 全编码解码", p2.ok and p2.m3u8 == plain, tostring(p2.m3u8))
-    -- 解出地址含引号（不安全字符，不能直拼 JSON body）整体拒绝
-    local hq = '<script>player_aaaa={"encrypt":0,"url":"https://x.example/a\\"b.m3u8"};</script>'
-    check("不安全字符拒绝", gparse.parse_player(hq).ok == false)
-    check("缺 player_aaaa 无匹配", gparse.parse_player("<html><body></body></html>").ok == false)
-    check("空页面安全", gparse.parse_player("").ok == false)
-    check("非字符串安全", gparse.parse_player(nil).ok == false)
+    check("非 JSON（SPA 壳）安全", gparse.parse_detail("<html><body>SPA</body></html>").ok == false)
+    check("code≠1 接口错误", gparse.parse_detail('{"code":0,"msg":"error","info":{}}').ok == false)
+    check("缺 vod_id 不认", gparse.parse_detail(
+        '{"code":1,"info":{"vod_play_from":"cht","vod_play_url":"01$https://a.test/1.m3u8"}}').ok == false)
+    check("空线路串不认", gparse.parse_detail(
+        '{"code":1,"info":{"vod_id":9,"vod_play_from":"","vod_play_url":""}}').ok == false)
+    -- 线路代码未收录原样作标签；空代码兜底「线路N」；DB 映射杜比且 src 为线路索引
+    local codes = gparse.parse_detail(
+        '{"code":1,"info":{"vod_id":9,"vod_play_from":"$$$DB","vod_play_url":"01$https://a.test/1.m3u8$$$1080P$https://a.test/2.m3u8"}}')
+    check("空代码兜底线路1 / DB 映射杜比", codes.ok and #codes.lines == 2
+        and codes.lines[1].label == "线路1" and codes.lines[2].label == "杜比"
+        and codes.lines[2].episodes[1].src == 2, utils.format_json(codes.lines))
+    local unknown = gparse.parse_detail(
+        '{"code":1,"info":{"vod_id":9,"vod_play_from":"xyz","vod_play_url":"01$https://a.test/1.m3u8"}}')
+    check("未知代码原样作标签", unknown.ok and unknown.lines[1].label == "xyz")
+    -- 非法播放地址条目跳过，集数按保留条目重新编号
+    local junk = gparse.parse_detail(
+        '{"code":1,"info":{"vod_id":9,"vod_play_from":"cht","vod_play_url":"01$javascript:;#02$#03$ftp://a.test/3#04$https://a.test/4.m3u8"}}')
+    check("非法地址跳过并重编号", junk.ok and #junk.lines[1].episodes == 1
+        and junk.lines[1].episodes[1].ep == 1 and junk.lines[1].episodes[1].label == "04"
+        and junk.lines[1].episodes[1].url == "https://a.test/4.m3u8",
+        utils.format_json(junk.lines))
+    -- 无 $ 条目整条作地址、标签留空
+    local nodollar = gparse.parse_detail(
+        '{"code":1,"info":{"vod_id":9,"vod_play_from":"cht","vod_play_url":"https://a.test/1.m3u8#02$https://a.test/2.m3u8"}}')
+    check("无 $ 条目整条作地址", nodollar.ok and #nodollar.lines[1].episodes == 2
+        and nodollar.lines[1].episodes[1].label == ""
+        and nodollar.lines[1].episodes[1].url == "https://a.test/1.m3u8"
+        and nodollar.lines[1].episodes[2].label == "02",
+        utils.format_json(nodollar.lines))
+    -- 线路串与集串长度不齐：仅按有集串的线路出表，src 仍为线路索引
+    local misaligned = gparse.parse_detail(
+        '{"code":1,"info":{"vod_id":9,"vod_play_from":"cht$$$chs","vod_play_url":"01$https://a.test/1.m3u8"}}')
+    check("线路/集串不齐只出有集线路", misaligned.ok and #misaligned.lines == 1
+        and misaligned.lines[1].episodes[1].src == 1, utils.format_json(misaligned.lines))
+    -- 地址含引号/空白/反斜杠等不合法即跳过
+    check("地址含引号拒绝", gparse.parse_detail(
+        '{"code":1,"info":{"vod_id":9,"vod_play_from":"cht","vod_play_url":"01$https://a.test/x\\"y.m3u8"}}').ok == false)
+    check("地址含空白拒绝", gparse.parse_detail(
+        '{"code":1,"info":{"vod_id":9,"vod_play_from":"cht","vod_play_url":"01$https://a.test/x y.m3u8"}}').ok == false)
+    -- 地址含查询串合法
+    local query = gparse.parse_detail(
+        '{"code":1,"info":{"vod_id":9,"vod_play_from":"cht","vod_play_url":"01$https://a.test/1.m3u8?token=abc&x=1"}}')
+    check("地址含查询串合法", query.ok
+        and query.lines[1].episodes[1].url == "https://a.test/1.m3u8?token=abc&x=1",
+        tostring(query.lines[1] and query.lines[1].episodes[1].url))
 end
 
 do -- parse_danmaku：JOJO ep1（266 条，mode 1滚动/2顶/3底 → B站 1/5/4）
@@ -194,7 +228,7 @@ do -- parse_danmaku：JOJO ep1（266 条，mode 1滚动/2顶/3底 → B站 1/5/4
     local top_ok = false
     for _, c in ipairs(parsed.comments) do
         if c.time == 41.271802 and c.mode == 5 and c.color == 16724991
-            and c.text:sub(1, 4) == "jooo" then
+        and c.text:sub(1, 4) == "jooo" then
             top_ok = true
             break
         end

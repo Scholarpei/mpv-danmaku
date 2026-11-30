@@ -55,7 +55,7 @@
 | 埋堆堆 | 直连 | `\|mdd` | TVB 港剧粤语弹幕，粤语 / 国语版本分列 |
 | AcFun | 直连 | `\|acf` | A站 ACG 弹幕（搜索页 BigPipe 解析，合集分P + 多P视频），断网过期缓存兜底 |
 | ezdmw | 直连 | `\|ezd` | E站弹幕网在线动漫弹幕站，当季新番同步，B站格式弹幕，多季番按「第N季M集」呈现（集数键 S1=纯集数、S2+=季×10000+集） |
-| girigirilove | 直连 | `\|ggl` | girigiri愛動漫繁体向动漫弹幕站，与巴哈繁体弹幕互补；多线路（繁中/简中）弹幕同池 |
+| girigirilove | 直连 | `\|ggl` | girigiri愛動漫繁体向动漫弹幕站，与巴哈繁体弹幕互补；搜索/线路表走站方 SPA 同源 JSON 接口，多线路（繁中/简中/杜比）各自独立弹幕池，选集菜单列首条线路 |
 | 爱壹帆 | 直连（App API 逆向） | `\|ayf` | 海外华人流媒体，番剧分区弹幕（该站以影视为主，搜索结果标注媒体类型自挑）；App 签名随版本可能变化，接口域名集中写文件头 |
 | 次元城 | 直连 | `\|cyc` | B站风格番剧弹幕站（自研站，弹幕量全直连源第一梯队：热门番单集 800+ 条持续流入）；接口全链零签名仅需 `x-app-name` 头，英文关键词直达；域名轮换看官方发布页 cycity.pro |
 | OmoFun | 直连（App API 逆向） | `\|omf` | 番剧弹幕站（弹幕仅 App 端，网页端已下线）；响应体加密（自定义字母表 base64 + AES-256-ECB）与 query 签名均随 App 版本可能变化，域名经 DoH TXT 发现跟随站方轮换，密钥与接口细节集中写 `modules/omofun_parse.lua` 文件头 |
@@ -583,7 +583,7 @@ merge_forcelist=^2333+=>23333|^666+=>66666
 网络拉取的弹幕按 **episodeId**（弹弹play 库）/ **cid**（B站）/ **extcomment URL 哈希**（直连源经弹弹play extcomment 取数）/ **episodeId**（animeko）/ **分集 uuid**（埋堆堆）/ **sn**（巴哈姆特，域名直连路径）/ **videoId + ac号→videoId 映射**（AcFun，两级缓存）/ **videoId**（ezdmw）/ **GVid+线路+集**（girigirilove）/ **mediaKey+videoId**（爱壹帆）/ **videoId+集序号**（次元城）/ **vod_id+集序号**（OmoFun，载荷为解密后明文）落盘缓存（`~~/danmaku-cache/` 下 `ep_*.dcache` / `cid_*.dcache` / `ext_*.dcache` / `ako_*.dcache` / `mdd_*.dcache` / `baha_*.dcache` / `acf_*.dcache` / `acfmap_*.dcache` / `ezd_*.dcache` / `ggl_*.dcache` / `ayf_*.dcache` / `cyc_*.dcache` / `omf_*.dcache`，单文件 = 首行 JSON 元信息 + 原始载荷）：
 
 - **二刷秒加载**：TTL 内再次播放同一集直接读盘，不发任何网络请求（OSD 标注「弹幕加载成功（缓存）」）
-- **断网可看**：网络请求失败时自动回退使用过期缓存（OSD 标注「（离线缓存）」）——弹弹play / B站 / animeko / 埋堆堆 / 巴哈姆特（域名直连路径）/ AcFun（映射与弹幕两级均兜底）/ ezdmw（播放页取到但无弹幕播放器=第三方解析源，属确定性无弹幕：如实提示不回退、不落 dmku 兜底）/ girigirilove（播放页 / 弹幕接口 / 接口错误均回退）/ 爱壹帆（密钥引导 / 弹幕接口 / 接口错误均回退）/ 次元城（分集表 / 弹幕接口 / 接口错误均回退；选集超出集数为确定性无弹幕，不回退不落 dmku 兜底）/ OmoFun（域名发现 / 详情 / 播放解析 / 弹幕接口 / 接口错误与解密失败均回退；选集超出集数为确定性无弹幕，不回退不落 dmku 兜底）为网络层失败即回退；extcomment 路径仅当**所有服务器都未响应**（真断网）才回退，有响应但无数据仍照常走站直连/兜底路径
+- **断网可看**：网络请求失败时自动回退使用过期缓存（OSD 标注「（离线缓存）」）——弹弹play / B站 / animeko / 埋堆堆 / 巴哈姆特（域名直连路径）/ AcFun（映射与弹幕两级均兜底）/ ezdmw（播放页取到但无弹幕播放器=第三方解析源，属确定性无弹幕：如实提示不回退、不落 dmku 兜底）/ girigirilove（线路表 / 弹幕接口 / 接口错误均回退）/ 爱壹帆（密钥引导 / 弹幕接口 / 接口错误均回退）/ 次元城（分集表 / 弹幕接口 / 接口错误均回退；选集超出集数为确定性无弹幕，不回退不落 dmku 兜底）/ OmoFun（域名发现 / 详情 / 播放解析 / 弹幕接口 / 接口错误与解密失败均回退；选集超出集数为确定性无弹幕，不回退不落 dmku 兜底）为网络层失败即回退；extcomment 路径仅当**所有服务器都未响应**（真断网）才回退，有响应但无数据仍照常走站直连/兜底路径
 - 过期条目不删除，正常走网络刷新，成功后覆盖并重置时间戳；空弹幕（count==0）不缓存
 - **离线覆盖范围**：弹弹play 路径下，只要 `danmaku-history.json` 有该文件夹的 episodeId 记录（加载过一次即有），即可完全离线秒载；B站 URL 在线播放时 **cid 解析本身仍需一次网络**（pagelist/season API 无缓存），断网命中仅覆盖外挂弹幕轨（文件名 `数字-.xml`）、`--cid=传参` 与 URL 内嵌 cid 三种情形
 - episodeId 是 dandanplay 全局库 ID，多个兼容服务器共享同一缓存（缓存不区分来源服务器）
@@ -613,7 +613,7 @@ merge_forcelist=^2333+=>23333|^666+=>66666
 | 埋堆堆 | `mdd:{分集uuid}` | 解析下一集分集 uuid 后直拉 |
 | AcFun | `acfmap:{ac号}:{part}` + `acf:{videoId}` | 解析合集分P / 多P 序后两级直拉 |
 | ezdmw | `ezd:{videoId}` | 解析下一集 videoId 后先取播放页 nk+sign 再直拉（sign 每请求轮换不可缓存） |
-| girigirilove | `ggl:{GVid}-{线路}-{集}` | 解析下一集线路集后先取播放页 player_aaaa 解裸 m3u8 再直拉 |
+| girigirilove | `ggl:{GVid}-{线路}-{集}` | 解析下一集线路集后取线路表按线路集定位播放地址再直拉 |
 | 爱壹帆 | `ayf:{mediaKey}:{videoId}` | 解析下一集 uniqueID 后经 App 签名直拉（密钥经 home/config 引导内存缓存 30 分钟） |
 | 次元城 | `cyc:{videoId}-{集序号}` | 解析下一集 section_id 后直拉（分集表会话级缓存，同番换集零重复请求） |
 | OmoFun | `omf:{vod_id}-{集序号}` | 弹幕参数即 (vod_id, 集序号) 无需中间解析，详情会话级缓存同番换集单跳直拉 |
@@ -694,10 +694,10 @@ merge_forcelist=^2333+=>23333|^666+=>66666
 | `tests/danmaku_cache_test.lua` | 缓存读写/TTL/断网兜底/容量淘汰（B站路径的缓存读写由本测试覆盖） | `mpv.com --idle=once --no-config --script=tests/danmaku_cache_test.lua` |
 | `tests/danmaku_cache_fetch_test.lua` | 弹弹play 拉取链路缓存命中不发网络（B站下载函数为模块内局部，由单测+手动场景覆盖）；台账口径（命中/stale 标 e.cache、count==0 记 empty、断网无兜底记 failed 含网络失败原因） | `mpv.com --idle=once --no-config --script=tests/danmaku_cache_fetch_test.lua` |
 | `tests/extcomment_cache_test.lua` | extcomment 直连源拉取链路缓存（命中零网络 / 未命中写缓存 / 损坏条目回网络重写 / 空结果走兜底不缓存 / 断网回退过期缓存 / 键稳定性） | `mpv.com --idle=once --no-config --script=tests/extcomment_cache_test.lua` |
-| `tests/sites_cache_test.lua` | animeko / 埋堆堆 / 巴哈姆特 / AcFun / ezdmw / girigirilove / 爱壹帆 站点直连加载器缓存（命中零网络 / 未命中写缓存 / 断网回退过期缓存 / 合法空不缓存 / 巴哈主端口失败降级端口同写缓存 / AcFun 两级缓存与分页游标聚合 / ezdmw 播放页 nk+sign→getData 链路、主域失败降级备用域、播放页无弹幕播放器（第三方解析源）按确定性无弹幕处理（no_data 判定跳过兜底） / girigirilove 播放页 player_aaaa→getScrolling 链路、备用域同键命中与接口错误/合法空两口径 / 爱壹帆 home/config 密钥引导→签名 GetBarrages 链路与签名头校验、老链接缺 videoId 补齐、接口错误强刷密钥重试一次、断网不重试、预取伴生函数同键 / 次元城分集表定位 section_id→GET danmaku 链路与 x-app-name 头校验、分集表会话缓存同番换集单跳、长番串行翻页取满 pager.total、集数越界确定性无弹幕（no_data 不消费过期缓存）、粘贴网页 URL 带 ?from= 同键命中 / OmoFun DoH TXT 域名发现→详情→弹幕链路与签名复算（ts 首段 + / 前缀 payload）、弹幕参数 vid=vod_id&vod=集序号、换集单跳、集数越界确定性无弹幕、合法空（越界集序号同口径）不缓存、断网与接口错误回退、DoH 失败走内置兜底 base）+ 失败原因第三参透传（ezd 无播放器 no_data 带原因 / ggl 接口错误 / ako 断网）与缓存命中 e.cache 台账标注 | `mpv.com --idle=once --no-config --script=tests/sites_cache_test.lua` |
+| `tests/sites_cache_test.lua` | animeko / 埋堆堆 / 巴哈姆特 / AcFun / ezdmw / girigirilove / 爱壹帆 站点直连加载器缓存（命中零网络 / 未命中写缓存 / 断网回退过期缓存 / 合法空不缓存 / 巴哈主端口失败降级端口同写缓存 / AcFun 两级缓存与分页游标聚合 / ezdmw 播放页 nk+sign→getData 链路、主域失败降级备用域、播放页无弹幕播放器（第三方解析源）按确定性无弹幕处理（no_data 判定跳过兜底） / girigirilove 线路表 get_detail 定位播放地址→getScrolling 链路、线路 2 独立播放地址、备用域同键命中与接口错误/合法空两口径 / 爱壹帆 home/config 密钥引导→签名 GetBarrages 链路与签名头校验、老链接缺 videoId 补齐、接口错误强刷密钥重试一次、断网不重试、预取伴生函数同键 / 次元城分集表定位 section_id→GET danmaku 链路与 x-app-name 头校验、分集表会话缓存同番换集单跳、长番串行翻页取满 pager.total、集数越界确定性无弹幕（no_data 不消费过期缓存）、粘贴网页 URL 带 ?from= 同键命中 / OmoFun DoH TXT 域名发现→详情→弹幕链路与签名复算（ts 首段 + / 前缀 payload）、弹幕参数 vid=vod_id&vod=集序号、换集单跳、集数越界确定性无弹幕、合法空（越界集序号同口径）不缓存、断网与接口错误回退、DoH 失败走内置兜底 base）+ 失败原因第三参透传（ezd 无播放器 no_data 带原因 / ggl 接口错误 / ako 断网）与缓存命中 e.cache 台账标注 | `mpv.com --idle=once --no-config --script=tests/sites_cache_test.lua` |
 | `tests/acfun_parse_test.lua` | AcFun 搜索页 BigPipe / 视频页 pageInfo / 合集页分P排序 / 弹幕分页解析与缓存载荷 roundtrip（实抓 fixtures） | `mpv.com --idle=once --no-config --script=tests/acfun_parse_test.lua` |
 | `tests/ezdmw_parse_test.lua` | ezdmw 搜索页 some_drama 区（不闭合注释标题）/ 详情页主线线路集数升序 / 详情页多季「季-集」span 与复合集数键 / 播放页 nk+sign 提取（评论区 iframe 不误取、第三方解析源无弹幕播放器实抓）/ 弹幕 B站 XML 解析与实体反转义（实抓 fixtures） | `mpv.com --idle=once --no-config --script=tests/ezdmw_parse_test.lua` |
-| `tests/ggl_parse_test.lua` | girigirilove 搜索 suggest JSON（同 id 去重）/ 详情页多线路集数（tab 锚定页头导航不混入）/ 播放页 player_aaaa 三档 encrypt 解码与不安全地址拒绝 / 弹幕 JSON mode 映射（2顶→5/3底→4）、8 位色剥 alpha 与畸形条目跳过（实抓 fixtures） | `mpv.com --idle=once --no-config --script=tests/ggl_parse_test.lua` |
+| `tests/ggl_parse_test.lua` | girigirilove 搜索 get_list JSON（同 id 去重、年份/备注）/ 线路表 get_detail 多线路集数（`$$$` 对齐、首 `$` 切标签与地址、非法地址跳过、线路代码标签映射、m3u8/mp4 两种地址）/ 弹幕 JSON mode 映射（2顶→5/3底→4）、8 位色剥 alpha 与畸形条目跳过（实抓 fixtures） | `mpv.com --idle=once --no-config --script=tests/ggl_parse_test.lua` |
 | `tests/ggl_resume_flow_test.lua` | girigirilove 历史续载回调不崩溃、真实标题与特殊标签、线路回退、弹幕落源及多源渲染、设置菜单生成、越界与网络失败上报 | `mpv.com --idle=once --no-config --script=tests/ggl_resume_flow_test.lua` |
 | `tests/aiyifan_parse_test.lua` | 爱壹帆 App 签名（固定向量）与 query 构造（GET 按序/POST 回退 _t）/ 密钥引导 pConfig 解析 / 搜索媒体类型标注 / 选集 uniqueID≠episodeId 分叉与剧场版 videoType=0 / 详情补齐 / 弹幕 position 0滚动/1顶/2底映射与畸形条目跳过（实抓 fixtures） | `mpv.com --idle=once --no-config --script=tests/aiyifan_parse_test.lua` |
 | `tests/omofun_parse_test.lua` | OmoFun 签名（真机 HAR 实抓向量：ts 首段 + `/` 前缀 payload）/ DoH TXT 域名解密（实抓记录→完整 API URL）/ 响应体解密（自定义字母表 base64 数字段置换 0523496781 + AES-256-ECB，八份实抓密文逐一与明文比对）/ 信封 code 201 成功与 400 data 空串错误两口径 / 搜索（多季独立条目/空结果/畸形跳过）/ 详情选集（video_play_list 首个非空线路/元数据透传）/ 弹幕（167 条与 App 真机 165 条两组键序互换样本、五色换算、position 0滚/1顶、升序、畸形跳过、无效 vid 空数组合法）（实抓 fixtures） | `mpv.com --idle=once --no-config --script=tests/omofun_parse_test.lua` |

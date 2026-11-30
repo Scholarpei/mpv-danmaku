@@ -5,8 +5,8 @@
 -- AcFun 两级缓存（映射 acfmap + 弹幕 acf）与分页游标聚合、
 -- ezdmw 单级缓存（播放页取 nk+sign → getData XML）与双域降级、预取伴生函数同键写/命中跳过、
 --   播放页无弹幕播放器（第三方解析源）按确定性无弹幕处理（no_data 判定、不走过期缓存）、
--- girigirilove 单级缓存（播放页 player_aaaa 解裸 m3u8 → POST getScrolling）与
--- 备用域 URL 同键命中、接口错误（code≠1）与合法空（code=1 空表）两口径区分、
+-- girigirilove 单级缓存（线路表 get_detail 按线路集定位播放地址 → POST getScrolling）与
+-- 备用域 URL 同键命中、线路 2 独立播放地址、接口错误（code≠1）与合法空（code=1 空表）两口径区分、
 -- 爱壹帆单级缓存（home/config 密钥引导 → 签名 GetBarrages）与签名头校验、
 -- 老链接缺 videoId 经 VideoDetails 补齐、接口错误（ret≠200）强刷密钥重试一次、
 -- 网络失败不重试直接过期兜底、
@@ -23,7 +23,6 @@ local root = script_dir:match("^(.*)[/\\]") or "."
 package.path = root .. "/?.lua;" .. package.path
 
 local utils = require("mp.utils")
-local b64 = require("modules/base64")
 local md5 = require("modules/md5")
 
 local PLATFORM = mp.get_property_native("platform")
@@ -53,7 +52,7 @@ local stub = { net_calls = 0, fail = false, ako = nil, mdd = nil, loads = 0,
     baha = nil, baha_api = nil, baha_fail_main = false,
     acf_page = nil, acf_p0 = nil, acf_p1 = nil,
     ezd_page = nil, ezd_data = nil, ezd_fail_main = false,
-    ggl_page = nil, ggl_data = nil, ggl_body = nil,
+    ggl_detail = nil, ggl_data = nil, ggl_body = nil,
     ayf_config = nil, ayf_data = nil, ayf_details = nil, ayf_calls = {},
     cyc_sections = nil, cyc_data = nil, cyc_calls = {},
     omf_doh = nil, omf_detail = nil, omf_data = nil, omf_calls = {} }
@@ -110,14 +109,15 @@ local EZD_NOPLAYER_HTML = '<html><iframe class="iframe" '
     .. 'src="//jx.aidouer.net/?url=http://v.pptv.com/show/s6Fk4tSKgsAjoQk.html"></iframe>'
     .. '<iframe style="width:100%;height:600px;" id="IFeditValue" '
     .. 'src="/comment/?comment_index=nk=32869"></iframe></html>'
--- girigirilove：播放页内嵌 player_aaaa（encrypt=2，站方为逐字符 %XX 全编码后 base64——
--- 测试运行时自建编码链避免手抄常量；弹幕 getScrolling 为 JSON，mode 1/2/3=滚动/顶/底 →
--- B站 1/5/4，色在 style.color 含 8 位变体）
+-- girigirilove：线路表 JSON（Vod/get_detail；vod_play_from/vod_play_url 以 $$$ 分隔按索引
+-- 对齐，每集 "标签$播放地址"，两线路同集播放地址不同=独立弹幕池）；弹幕 getScrolling 为
+-- JSON，mode 1/2/3=滚动/顶/底 → B站 1/5/4，色在 style.color 含 8 位变体
 local GGL_M3U8 = "https://test.girigirilove.com/anime/2026/01/cht/StubCHT/01/playlist.m3u8"
-local GGL_PCT = GGL_M3U8:gsub(".", function(c) return string.format("%%%02X", c:byte()) end)
-local GGL_PAGE_HTML = '<html><script>var player_aaaa={"flag":"play","encrypt":2,'
-    .. '"url":"' .. b64.encode(GGL_PCT) .. '","from":"cht","id":"26868","sid":1,"nid":1};'
-    .. '</script></html>'
+local GGL_M3U8_CHS = "https://test.girigirilove.com/anime/2026/01/StubCHS/01/playlist.m3u8"
+local GGL_DETAIL = '{"code":1,"msg":"获取成功","info":{"vod_id":26868,'
+    .. '"vod_play_from":"cht$$$chs","vod_play_url":"先行01$' .. GGL_M3U8
+    .. '#02$https://test.girigirilove.com/anime/2026/01/cht/StubCHT/02/playlist.m3u8'
+    .. '$$$01$' .. GGL_M3U8_CHS .. '"}}'
 local GGL_JSON = '{"code":1,"msg":"success","info":['
     .. '{"scroll_id":1,"scroll_json":{"stime":0,"mode":1,"text":"","color":"","time":1.5,'
     .. '"content":"hi","style":{"color":"#ffffff","border":"x"},"duration":8}},'
@@ -202,10 +202,10 @@ call_cmd_async = function(args, cb)
             cb(nil, stub.ezd_data)
         elseif url:find("player%.danmuzf%.vip/index/getData") then
             cb(nil, stub.ezd_data)
-        elseif url:find("girigirilove%.com/playGV") then
-            cb(nil, stub.ggl_page)
+        elseif url:find("m3u8%.girigirilove%.com/api%.php/Vod/get_detail") then
+            cb(nil, stub.ggl_detail)
         elseif url:find("m3u8%.girigirilove%.com/api%.php/Scrolling/getScrolling") then
-            -- 弹幕 POST：真实 curl 经 -d 携带 JSON body（捕获供断言解码后的裸 m3u8）
+            -- 弹幕 POST：真实 curl 经 -d 携带 JSON body（捕获供断言线路表定位出的播放地址）
             for i, v in ipairs(args) do
                 if v == "-d" then stub.ggl_body = args[i + 1] break end
             end
@@ -825,7 +825,7 @@ local GGL_URL_ICU = "https://anime.girigirilove.icu/playGV26868-1-1/"
 local GGL_KEY = "ggl:26868-1-1"
 
 steps[54] = function()
-    stub.ggl_page = GGL_PAGE_HTML
+    stub.ggl_detail = GGL_DETAIL
     stub.ggl_data = GGL_JSON
     dc.put(GGL_KEY, GGL_JSON, { type = "json", count = 3 })
     stub.net_calls = 0
@@ -850,7 +850,7 @@ steps[55] = function()
     DANMAKU.cache_hit = nil
 end
 
--- ---------- girigirilove：未命中走网络（播放页 player_aaaa 解裸 m3u8 → POST）且写缓存 ----------
+-- ---------- girigirilove：未命中走网络（线路表定位播放地址 → POST）且写缓存 ----------
 steps[56] = function()
     dc.remove(GGL_KEY)
     stub.net_calls = 0
@@ -860,9 +860,9 @@ end
 steps[57] = function()
     local cached = dc.get(GGL_KEY)
     local src = DANMAKU.sources[GGL_URL]
-    check("ggl 网络两跳请求（播放页 + getScrolling）", stub.net_calls == 2)
+    check("ggl 网络两跳请求（线路表 + getScrolling）", stub.net_calls == 2)
     check("ggl 网络成功不标 cache", DANMAKU.cache_hit == nil)
-    check("ggl POST body 为解码后裸 m3u8",
+    check("ggl POST body 为线路表定位出的播放地址",
         stub.ggl_body == '{"play_url":"' .. GGL_M3U8 .. '"}', tostring(stub.ggl_body))
     check("ggl 原始 JSON 写缓存 roundtrip", cached ~= nil and cached.payload == GGL_JSON)
     check("ggl 缓存 meta 计数", cached ~= nil and cached.meta ~= nil and cached.meta.count == 3)
@@ -870,7 +870,7 @@ steps[57] = function()
         and src.data[3].type == 4)
 end
 
--- ---------- girigirilove：断网回退过期缓存（播放页请求失败即走过期兜底） ----------
+-- ---------- girigirilove：断网回退过期缓存（线路表请求失败即走过期兜底） ----------
 steps[58] = function()
     dc_setup(function() return os.time() + 7200 end)
     stub.net_calls = 0
@@ -882,7 +882,7 @@ steps[58] = function()
 end
 
 steps[59] = function()
-    check("ggl 断网播放页请求失败（不再 POST 弹幕）", stub.net_calls == 1)
+    check("ggl 断网线路表请求失败（不再 POST 弹幕）", stub.net_calls == 1)
     check("ggl 断网走过期缓存加载", stub.loads == 1)
     check("ggl 断网标记 stale", DANMAKU.cache_hit == "stale")
     check("ggl 断网回调成功", steps._ggl_stale_cb == true)
@@ -901,7 +901,7 @@ steps[60] = function()
 end
 
 steps[61] = function()
-    check("ggl 接口错误两跳请求（播放页 + POST 均达）", stub.net_calls == 2)
+    check("ggl 接口错误两跳请求（线路表 + POST 均达）", stub.net_calls == 2)
     check("ggl 接口错误走过期缓存兜底", stub.loads == 1 and DANMAKU.cache_hit == "stale"
         and steps._ggl_err_cb == true)
     DANMAKU.cache_hit = nil
@@ -926,7 +926,7 @@ steps[63] = function()
     stub.ggl_data = GGL_JSON
 end
 
--- ---------- girigirilove：预取伴生函数走网络写同键 / TTL 命中零网络 ----------
+-- ---------- girigirilove：预取伴生函数走网络写同键 / TTL 命中零网络 / 线路 2 独立地址 ----------
 steps[64] = function()
     stub.net_calls = 0
     prefetch_ggl_danmaku("26868", 1, 1, function(done)
@@ -938,13 +938,24 @@ steps[65] = function()
     check("ggl 预取走网络写同键缓存",
         steps._ggl_pf_net == true and dc.get(GGL_KEY) ~= nil)
     stub.net_calls = 0
-    prefetch_ggl_danmaku("26868", 1, 1, function(done)
-        steps._ggl_pf_hit = done
+    stub.ggl_body = nil
+    -- 线路 2 同集：定位到简中线路自己的播放地址（独立弹幕池，另写 ggl:26868-2-1）
+    prefetch_ggl_danmaku("26868", 2, 1, function(done)
+        steps._ggl_pf_l2 = done
+        steps._ggl_pf_l2_calls = stub.net_calls
+        -- 线路 1 已在缓存：TTL 命中零网络
+        prefetch_ggl_danmaku("26868", 1, 1, function(hit)
+            steps._ggl_pf_hit = hit
+        end)
     end)
 end
 
 steps[66] = function()
-    check("ggl 预取 TTL 命中零网络", steps._ggl_pf_hit == true and stub.net_calls == 0)
+    check("ggl 预取 TTL 命中零网络", steps._ggl_pf_hit == true and stub.net_calls == 2)
+    check("ggl 线路 2 预取定位简中播放地址（独立池）",
+        steps._ggl_pf_l2 == true and steps._ggl_pf_l2_calls == 2
+        and stub.ggl_body == '{"play_url":"' .. GGL_M3U8_CHS .. '"}'
+        and dc.get("ggl:26868-2-1") ~= nil)
 end
 
 -- ---------- aiyifan：TTL 命中零网络（单级缓存 ayf:{mediaKey}:{videoId}，存原始 JSON；
@@ -1237,7 +1248,7 @@ steps[89] = function()
         steps._st_ezd_reason)
     -- ggl 接口错误（code≠1）：网络失败口径原因
     stub.ezd_page = EZD_PAGE_HTML
-    stub.ggl_page = GGL_PAGE_HTML
+    stub.ggl_detail = GGL_DETAIL
     stub.ggl_data = GGL_ERR
     dc.remove(GGL_KEY)
     load_danmaku_for_ggl(GGL_URL, function(success, no_data, reason)

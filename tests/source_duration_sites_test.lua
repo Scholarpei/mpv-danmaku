@@ -30,7 +30,7 @@ local responses={
  {"/api/v2/sections/52383/play-url",'{"code":0,"data":{"name":"CYC_Main","url":"https://media.test/cyc.m3u8"}}'},
  {"/api/v2/sections/23053/play-url",'{"code":500,"msg":"播放地址解析失败","data":null}'},
  {"media.test/cyc.m3u8","#EXTM3U\n#EXTINF:1540,\n1.ts\n#EXT-X-ENDLIST\n"},
- {"/playGV5926-1-3/",'<script>var player_aaaa={"encrypt":0,"url":"https://media.test/3.mp4","from":"test"};</script>'},
+ {"/api.php/Vod/get_detail",'{"code":1,"info":{"vod_id":5926,"vod_play_from":"test","vod_play_url":"01$https://media.test/1.mp4#02$https://media.test/2.mp4#03$https://media.test/3.mp4"}}'},
  {"media.test/3.mp4",box("moov",box("mvhd",string.rep("\0",12)..be(1000)..be(1471650)..string.rep("\0",80)))},
  {"api.bgm.tv/v0/episodes/126044",'{"id":126044,"duration_seconds":1470,"duration":"00:24:30"}'},
  {"api.bgm.tv/v0/episodes/126045",'{"id":126046,"duration_seconds":999}'},
