@@ -1,6 +1,7 @@
 -- animeko 解析/条目构建单元测试（基于 2026-10 实抓的 tests/fixtures 样本）
 -- 运行：mpv.com --idle=once --no-config --script=<本文件路径>
 -- 退出码非 0 或输出含 FAIL 即失败
+-- 搜索取数流程（并发竞速/取消）见 tests/animeko_search_test.lua
 
 local script_path = debug.getinfo(1, "S").source:sub(2)
 local script_dir = script_path:match("^(.*)[/\\]") or "."
@@ -37,6 +38,17 @@ do -- parse_search：芙莉莲 bgm 搜索样本（5 条，name_cn 优先）
         and parsed.items[1].title == "葬送的芙莉莲" and parsed.items[1].year == 2023)
     check("空入参安全", aparse.parse_search(nil).ok == true
         and #aparse.parse_search(nil).items == 0)
+end
+
+do -- is_search_response：多节点并发竞速的胜者判定（JSON 对象且 data 为数组）
+    local function is_valid(d)
+        return type(aparse.is_search_response) == "function" and aparse.is_search_response(d)
+    end
+    check("搜索样本合法", is_valid(read_fixture("ako_search.json")) == true)
+    check("空 data 合法", is_valid({ total = 0, data = {} }) == true)
+    check("nil/字符串/数组非法", is_valid(nil) == false and is_valid("<html>502</html>") == false
+        and is_valid({ { id = 1 } }) == false)
+    check("JSON 错误对象非法", is_valid({ code = 400, error = "Bad Request" }) == false)
 end
 
 do -- parse_subject：芙莉莲 S1 样本（36 条含 ED/OP，MAIN 正片 28 条）

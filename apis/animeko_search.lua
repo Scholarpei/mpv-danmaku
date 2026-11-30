@@ -54,30 +54,47 @@ local function build_args(url, ua, method, body)
     return args
 end
 
--- bgm.tv 搜索（主站失败切镜像）
+-- bgm.tv 搜索：主站与镜像并发请求，首个合法响应（JSON 且含 data 数组，见 animeko_parse.is_search_response）
+-- 胜出并立即取消其余请求；全部失败或超时才报「请求失败」。
+-- 返回取消函数：中止全部在途请求，之后不再回调（被中止请求的错误回调由 settled 拦截）
 local function fetch_bgm_search(query, callback, timeout)
-    local host_idx = 1
-    local function try_host()
-        if host_idx > #BGM_HOSTS then
-            callback(nil, "请求失败")
-            return
-        end
-        local host = BGM_HOSTS[host_idx]
-        host_idx = host_idx + 1
-        call_cmd_async_with_timeout(build_args(
+    local settled = false
+    local pending = #BGM_HOSTS
+    local cancels = {}
+
+    local function cancel_all()
+        for _, cancel in ipairs(cancels) do cancel() end
+    end
+
+    local function finish(out, err)
+        if settled then return end
+        settled = true
+        cancel_all()
+        callback(out, err)
+    end
+
+    for i, host in ipairs(BGM_HOSTS) do
+        cancels[i] = call_cmd_async_with_timeout(build_args(
             host .. "/v0/search/subjects?limit=20&offset=0", BGM_UA, "POST", {
                 keyword = query,
                 filter = { type = { 2 } },
             }), timeout, function(err, out)
-            if err or not out or out == '' then
-                msg.warn("bgm 搜索失败 " .. host .. ": " .. tostring(err))
-                try_host()
+            if settled then return end
+            if not err and type(out) == "string" and aparse.is_search_response(utils.parse_json(out)) then
+                finish(out, nil)
                 return
             end
-            callback(out, nil)
+            msg.warn("bgm 搜索失败 " .. host .. ": " .. tostring(err or "响应非搜索 JSON"))
+            pending = pending - 1
+            if pending == 0 then finish(nil, "请求失败") end
         end)
     end
-    try_host()
+
+    return function()
+        if settled then return end
+        settled = true
+        cancel_all()
+    end
 end
 
 -- v2/subjects 剧集列表（节点依次降级）
@@ -186,18 +203,15 @@ function build_animeko_search_items(out)
     return items
 end
 
--- 仅取数：搜索异步请求；callback(items, err)，返回取消函数（内部降级重试链的取消由超时兜底）
+-- 仅取数：搜索异步请求；callback(items, err)；返回取消函数（取消后不再回调）
 function fetch_animeko_search(query, callback, timeout)
-    -- fetch_bgm_search 自带降级链，这里只包一层取消（首个请求由其内部管理）
-    local dummy_cancel = function() end
-    fetch_bgm_search(query, function(out, err)
+    return fetch_bgm_search(query, function(out, err)
         if err then
             callback(nil, err)
             return
         end
         callback(build_animeko_search_items(out), nil)
     end, timeout)
-    return dummy_cancel
 end
 
 -- |ako 搜索入口（menu.lua 按 |ako 后缀调入）

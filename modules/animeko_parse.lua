@@ -44,6 +44,12 @@ function M.parse_search(d)
     return result
 end
 
+-- 搜索响应合法性（多节点并发竞速的胜者判定）：JSON 对象且 data 为数组。
+-- 镜像站故障时会以 HTTP 200 返回 HTML 错误页或 JSON 错误对象，解析后不满足此形态，不得当作成功
+function M.is_search_response(d)
+    return type(d) == "table" and type(d.data) == "table"
+end
+
 -- v2/subjects 响应 → { ok=bool, title=string, episodes={ {episode_id,title} } }
 -- 仅保留 type=="MAIN" 的正片，按返回序（sort 递增）即话数编号
 function M.parse_subject(d)
