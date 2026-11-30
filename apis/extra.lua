@@ -378,9 +378,10 @@ function get_details(class, id, site, title, year, number, episodenum)
     end
 end
 
--- 搜索 URL 构造（kw 保持原文不编码——与历史行为字节一致，同步/异步两路共享）
+-- 搜索 URL 构造（kw 百分号编码：空格等 URL 非法字符不编码会被 curl 以 exit 3 拒发；
+-- 中文编码后服务端同样正常命中。同步/异步两路共享）
 local function build_360kan_search_url(query, class)
-    local url = string.format("https://api.so.360kan.com/index?force_v=1&kw=%s", query)
+    local url = string.format("https://api.so.360kan.com/index?force_v=1&kw=%s", url_encode(query))
     if class ~= nil then
         url = url .. "&type=" .. class
     end
