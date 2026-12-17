@@ -465,6 +465,7 @@ local function search_query(query, class, menu)
         if uosc_available then
             latest_menu_anime = update_menu_uosc(menu.type, menu.title, items, menu.footnote, menu.cmd, query)
         else
+            latest_menu_anime = utils.format_json(items)
             show_message("", 0)
             mp.add_timeout(0.1, function()
                 open_menu_select(items)

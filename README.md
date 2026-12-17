@@ -14,6 +14,10 @@
 
 </div>
 
+**[下载最新版插件 ZIP](https://github.com/Scholarpei/mpv-danmaku/releases/latest/download/mpv-danmaku.zip)** · [安装与排错](INSTALL.md) · [版本记录](https://github.com/Scholarpei/mpv-danmaku/releases)
+
+原生 mpv 可直接使用。把 ZIP 里的 `uosc_danmaku` 文件夹放进配置目录的 `scripts`，重新打开视频，按 **Ctrl+D** 搜索。
+
 ---
 
 ![mpv 多源弹幕聚合播放示例：pakku 合并后的 ×N 刷屏弹幕 + uosc 控制栏](images/example.jpg)
@@ -24,7 +28,7 @@
 - **弹幕太多太重复怎么办** → 移植 [pakku.js](https://github.com/xmcp/pakku.js) 的相似度合并引擎与智能密度控制
 - **每集都要重新加载怎么办** → 文件夹级弹幕记忆：配过的源换集自动续载，B站多分P合集粘贴一次链接全季自动匹配
 
-所有增强**默认开启、开箱即用**（文件夹记忆随上游 `auto_load` 生效），同时提供 uosc「弹幕过滤」菜单在播放中随时调整。
+合并与密度控制默认开启，文件夹自动续载需设置 `auto_load=yes`，同时提供 uosc「弹幕过滤」菜单在播放中随时调整。
 
 > [!NOTE]
 > 插件默认通过项目维护的 API 代理 `https://danmaku-api.152468.xyz` 访问弹弹play开放弹幕网络，普通用户无需注册账号、无需配置 AppId/AppSecret。代理包含缓存和访问频率限制，请勿用于批量抓取。
@@ -344,8 +348,8 @@ api_server=http://192.168.1.5:9321
 - 文件哈希匹配：本地/网络文件按哈希自动关联弹幕（需 mpv 基于 LuaJIT 或 Lua 5.2 构建）
 - URL 播放自动加载（`autoload_for_url`）：bilibili / 巴哈姆特在线播放自动加载弹幕，兼容 embyToLocalPlayer、tsukimi 等场景
 - 弹幕源管理：从网络 URL（B站/巴哈等）或本地文件（xml/ass）添加弹幕，可视化增删、屏蔽、独立延迟
-- 弹幕样式实时修改、弹幕保存为本地 XML、简繁转换、脚本自动更新检查
-- uosc 不可用时回退 mpv 内置 `mp.input` 渲染菜单（需 mpv ≥ 0.39.0）
+- 弹幕样式实时修改、弹幕保存为本地 XML、简繁转换、手动检查本分支更新
+- uosc 不可用时回退 mpv 内置 `mp.input` 渲染菜单（推荐 mpv 0.41 或更新版）
 
 </details>
 
@@ -356,25 +360,24 @@ api_server=http://192.168.1.5:9321
 
 ## 快速上手
 
-### 1. 安装
+### 1. 从空白 mpv 开始
 
-将本仓库完整克隆或下载到 mpv 配置目录的 `scripts` 文件夹下：
+推荐带 Lua 和内置 console 的 mpv 0.41 或更新版。联网搜索需要系统可运行 `curl`。原生菜单可以直接搜索和选集，uosc 可选。
 
-```bash
-# Linux / macOS
-git clone https://github.com/Scholarpei/mpv-danmaku.git ~/.config/mpv/scripts/uosc_danmaku
-```
+1. [下载 mpv-danmaku.zip](https://github.com/Scholarpei/mpv-danmaku/releases/latest/download/mpv-danmaku.zip)，选择发布附件，跳过 GitHub 自动生成的 Source code。
+2. 退出 mpv，将 ZIP 中的 `uosc_danmaku` 放进下表对应的目录。缺少目录可自行新建，最终应为 `scripts/uosc_danmaku/main.lua`。
+3. 打开视频，按 **Ctrl+D**，修改预填的片名，回车搜索。用方向键和回车选择条目、集数。按 **Esc** 退出菜单。想只搜 B 站可输入 `葬送的芙莉莲|bili`。
+4. **Ctrl+M** 打开总菜单，可从源添加本地 XML 或链接。**Ctrl+J** 开关弹幕。**J** 保留给 mpv 切换字幕。
 
-```powershell
-# Windows（全局配置）；便携配置为 mpv.exe 同目录 portable_config/scripts/uosc_danmaku
-git clone https://github.com/Scholarpei/mpv-danmaku.git "$env:APPDATA/mpv/scripts/uosc_danmaku"
-```
+| 环境 | 插件放置目录 |
+|---|---|
+| Windows 默认 | `%APPDATA%/mpv/scripts/` |
+| Windows 便携版 | mpv.exe 旁已有的 `portable_config/scripts/` |
+| Linux / macOS 常规安装 | `~/.config/mpv/scripts/` |
 
-> [!IMPORTANT]
-> 1. `scripts` 下放置本插件的文件夹名称必须为 `uosc_danmaku`，否则需按[上游文档](https://github.com/Tony15246/uosc_danmaku#readme)修改 uosc 控件中的脚本名
-> 2. 本分支依赖 [uosc](https://github.com/tomasklaen/uosc) UI 框架，推荐随 [MPV_lazy](https://github.com/hooke007/MPV_lazy) 懒人包一起使用
+升级前将旧插件移出 scripts，保留自定义 black.txt。详见[安装、隐私与排错](INSTALL.md)。没有内置 TMDB 密钥，建议用中文片名搜索。如需外文译名查询，可在配置中填写自己经 Base64 编码的 `tmdb_api_key`。
 
-### 2. 添加 uosc 控件（推荐）
+### 2. 添加 uosc 控件（可选）
 
 编辑 `script-opts/uosc.conf` 的 `controls`，插入 `button:` 控件：
 
@@ -406,21 +409,21 @@ command:grid_view:script-message open_add_total_menu?弹幕设置
 
 </details>
 
-### 3. 完事，直接播放
+### 3. 可选配置
 
 合并与密度控制默认开启，无需任何配置即可体验。以下是可选的推荐配置，写入 `script-opts/uosc_danmaku.conf`：
 
 ```ini
 # —— 本分支增强（均已有合理默认值，按口味调整）——
-merge_similarity=medium        # 相似度强度：off / light / medium / strong
-density_level=medium           # 智能密度强度：loose / medium / strict
-bilibili_series_memory=add     # B站合集记忆：off / add / first
-chConvert=1                    # 弹幕统一转简体：0 不转 / 1 简体 / 2 繁体
-danmaku_cache_ttl_days=7       # 弹幕磁盘缓存有效期（天），0 永不过期
-prefetch_next_episode=90       # 下一集弹幕预取：播到该进度预热缓存，0 关闭
+merge_similarity=medium
+density_level=medium
+bilibili_series_memory=add
+chConvert=1
+danmaku_cache_ttl_days=7
+prefetch_next_episode=90
 
 # —— 常用上游功能 ——
-auto_load=yes                  # 全自动弹幕填装（文件夹内加载一集，其余自动匹配；多源续载与B站合集记忆随此开关生效）
+auto_load=yes
 ```
 
 ---
@@ -647,7 +650,7 @@ merge_forcelist=^2333+=>23333|^666+=>66666
 
 ## 运行时菜单与脚本消息
 
-除 uosc 控件外，所有功能都可通过 `input.conf` 绑定脚本消息调用。默认键位：<kbd>Ctrl</kbd>+<kbd>d</kbd> 弹幕搜索，<kbd>j</kbd> 弹幕开关（可在 conf 中用 `open_search_danmaku_menu_key` / `show_danmaku_keyboard_key` 修改）。
+除 uosc 控件外，所有功能都可通过 `input.conf` 绑定脚本消息调用。默认键位为 `Ctrl+d` 搜索、`Ctrl+m` 总菜单、`Ctrl+j` 开关。可在[示例配置](uosc_danmaku.conf.example)中查看对应选项。
 
 | 脚本消息 | 功能 |
 | --- | --- |
@@ -669,7 +672,7 @@ merge_forcelist=^2333+=>23333|^666+=>66666
 | `clear-danmaku-cache` | 🆕 清空弹幕磁盘缓存（总菜单亦有入口） |
 | `clear-source` | 清空当前视频手动添加的弹幕源 |
 | `immediately_save_danmaku` | 保存当前弹幕为 XML |
-| `check-update` | 检查脚本更新 |
+| `check-update` | 检查本仓库新版本，仅提示下载，不覆盖文件 |
 | `danmaku-delay <秒> [时间点]` | 叠加调整弹幕延迟，`0` 重置 |
 
 > [!TIP]

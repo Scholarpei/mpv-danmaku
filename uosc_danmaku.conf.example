@@ -1,0 +1,8 @@
+# 复制到 mpv 配置目录下的 script-opts/uosc_danmaku.conf 后生效。
+# 需要全季续载或同名 XML 自动加载时，将相应的 no 改为 yes。
+auto_load=no
+autoload_local_danmaku=no
+open_search_danmaku_menu_key=Ctrl+d
+open_total_menu_key=Ctrl+m
+# 若希望沿用旧版快捷键，将下行改为 show_danmaku_keyboard_key=j
+show_danmaku_keyboard_key=Ctrl+j

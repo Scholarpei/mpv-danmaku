@@ -19,7 +19,7 @@ options = {
     -- 设置 tmdb 的 API Key，用于获取非动画条目的中文信息(当搜索内容非中文时)
     -- 可以在 https://www.themoviedb.org 注册后去个人账号设置界面获取
     -- 注意：自定义此参数时还需要对获取到的 API Key 进行 base64 编码
-    tmdb_api_key = "NmJmYjIxOTZkNzIyN2UyMTIzMGM3Y2YzZjQ4MDNkZGM=",
+    tmdb_api_key = "",
     -- 自动加载弹幕开关
     auto_load = false,
     -- 自动加载可能支持的 url 视频文件实现弹幕关联记忆和继承，配合播放列表食用效果最佳
@@ -83,9 +83,10 @@ options = {
     merge_fontsize_max = 100,
     -- 指定弹幕关联历史记录文件的路径，支持绝对路径和相对路径
     history_path = "~~/danmaku-history.json",
-    -- 自定义插件快捷键，若 mpv.conf 里设置 input-default-bindings=no 将禁用以下两个选项
+    -- 自定义插件快捷键，若 mpv.conf 里设置 input-default-bindings=no 将禁用以下快捷键
     open_search_danmaku_menu_key = "Ctrl+d",
-    show_danmaku_keyboard_key = "j",
+    show_danmaku_keyboard_key = "Ctrl+j",
+    open_total_menu_key = "Ctrl+m",
     -- 高能时间轴：淡淡的弹幕密度平滑曲线吸附在 uosc 进度条条带顶之上，显隐/几何/淡出
     -- 与进度条同步（本地复刻 uosc 时间轴可见度模型：邻近渐入渐出、controls 按钮行、
     -- 持久化、菜单打开即隐、全屏 scale 跟随）；悬停出现提示线/时间浮签，点击曲线跳转；

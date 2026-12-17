@@ -6,7 +6,12 @@ require("modules/timeline_menu")
 local unpack = unpack or table.unpack
 
 input_loaded, input = pcall(require, "mp.input")
+input_loaded = input_loaded and type(input.get) == "function" and type(input.select) == "function"
 uosc_available = false
+
+local function missing_menu_ui()
+    show_message("请升级 mpv 并启用内置 console，或安装 uosc", 5)
+end
 latest_menu_anime = {}
 local active_request_cancel = nil
 local active_request_type = nil
@@ -397,10 +402,23 @@ end
 
 function open_menu_select(menu_items, is_time)
     local item_titles, item_values = {}, {}
-    for i, v in ipairs(menu_items) do
-        item_titles[i] = is_time and "[" .. v.hint .. "] " .. v.title or
-            (v.hint and v.title .. " (" .. v.hint .. ")" or v.title)
-        item_values[i] = v.value
+    local group = ""
+    for _, v in ipairs(menu_items) do
+        if v.selectable == false and v.bold and v.title then
+            local label = v.title:match("^── (.+) ──$")
+            if label then group = "[" .. label .. "] " end
+        elseif v.selectable ~= false and v.value then
+            local i = #item_titles + 1
+            item_titles[i] = is_time and "[" .. v.hint .. "] " .. v.title or
+                group .. (v.hint and v.title .. " (" .. v.hint .. ")" or v.title)
+            local cmd = v.value
+            -- 各来源的选集页共用 uosc 返回按钮，原生菜单要在本脚本恢复结果。
+            if type(cmd) == "table" and cmd[1] == "script-message-to"
+                and cmd[2] == "uosc" and cmd[3] == "open-menu" and cmd[4] == latest_menu_anime then
+                cmd = {"script-message-to", mp.get_script_name(), "open-latest-menu-anime"}
+            end
+            item_values[i] = cmd
+        end
     end
     mp.commandv('script-message-to', 'console', 'disable')
     input.select({
@@ -481,6 +499,8 @@ function open_input_menu()
         mp.add_timeout(0.01, function()
             open_input_menu_get()
         end)
+    else
+        missing_menu_ui()
     end
 end
 
@@ -1140,7 +1160,8 @@ function open_filter_menu_get()
         items[#items + 1] = {
             title = item.title,
             hint = item.hint,
-            value = { "script-message-to", mp.get_script_name(), "setup-danmaku-filter", key },
+            value = { "script-message-to", mp.get_script_name(), "setup-danmaku-filter",
+                utils.format_json({type = "activate", value = key}) },
         }
     end
     open_menu_select(items)
@@ -1933,6 +1954,8 @@ function open_add_total_menu()
         open_add_total_menu_uosc()
     elseif input_loaded then
         open_add_total_menu_select()
+    else
+        missing_menu_ui()
     end
 end
 

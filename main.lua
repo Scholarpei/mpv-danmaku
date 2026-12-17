@@ -1,4 +1,4 @@
-VERSION = "2.2.0"
+VERSION = "2.3.0"
 
 mp.commandv('script-message', 'uosc_danmaku-version', VERSION)
 
@@ -969,6 +969,7 @@ mp.register_event("file-loaded", function()
 end)
 
 -------------- 键位绑定 --------------
+mp.add_key_binding(options.open_total_menu_key, "open_add_total_menu", open_add_total_menu)
 mp.add_key_binding(options.open_search_danmaku_menu_key, "open_search_danmaku_menu", function()
     mp.commandv("script-message", "open_search_danmaku_menu")
 end)
