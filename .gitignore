@@ -4,3 +4,14 @@ danmaku/*
 !.gitattributes
 tools/pinyin.txt
 tmp/
+
+# Local research notes and playback history
+/*_reverse.md
+/danmaku-history.json
+/danmaku-history.json.*
+
+# Local development output
+__pycache__/
+*.pyc
+*.log
+*.bak
