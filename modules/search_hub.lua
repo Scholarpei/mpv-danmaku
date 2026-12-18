@@ -20,6 +20,7 @@ local msg = require("mp.msg")
 local utils = require("mp.utils")
 
 local M = {}
+local active_session = nil
 
 M.MENU_TYPE = "menu_anime"
 local MENU_TITLE = "在此处输入番剧名称"
@@ -64,15 +65,23 @@ function M.group_header(label)
 end
 
 -- 失败组错误行：斜体灰显，占住组位（区别「没结果」与「搜不了」）
-function M.error_row(text)
-    return {
+function M.error_row(text, retry_key)
+    local row = {
         title = text,
         italic = true,
         muted = true,
-        selectable = false,
         keep_open = true,
         align = "center",
     }
+    if retry_key then
+        row.title = text .. "   [点击重试]"
+        row.value = { "script-message-to", mp.get_script_name(),
+            "retry-search-source", retry_key }
+        row.selectable = true
+    else
+        row.selectable = false
+    end
+    return row
 end
 
 -- 整体无结果行（沿 menu.lua 既有「无结果」惯例）
@@ -152,7 +161,7 @@ function M.build_grouped_items(results)
         if r ~= nil then
             if r.err ~= nil then
                 out[#out + 1] = M.group_header(GROUP_LABEL[key])
-                out[#out + 1] = M.error_row(r.err)
+                out[#out + 1] = M.error_row(r.err, r.retry_key)
             elseif r.items ~= nil and #r.items > 0 then
                 out[#out + 1] = M.group_header(GROUP_LABEL[key])
                 for _, it in ipairs(r.items) do
@@ -380,6 +389,7 @@ function M.multi_source_search(query, filter_note)
         query = query,
         note_hint = note_hint,
     }
+    active_session = session
 
     local function all_done()
         for _, t in ipairs(session.tasks) do
@@ -414,8 +424,9 @@ function M.multi_source_search(query, filter_note)
 
     local function add_task(key, start_fn)
         local task = { key = key, done = false, result = nil, cancel = nil, progress = nil }
+        task.start_fn = start_fn
         task.start = function()
-            task.cancel = start_fn({
+            task.cancel = task.start_fn({
                 progress = function(done, total)
                     if session.aborted or session.finished or task.done then return end
                     task.progress = { done = done, total = total }
@@ -461,7 +472,10 @@ function M.multi_source_search(query, filter_note)
         for _, t in ipairs(session.tasks) do
             if not t.done then
                 if t.cancel then pcall(t.cancel) end
-                t.result = { err = "超时" }
+                t.result = { err = "超时", retry_key = t.key }
+            end
+            if t.result and t.result.err ~= nil then
+                t.result.retry_key = t.key
             end
             results[t.key] = t.result
         end
@@ -491,6 +505,26 @@ function M.multi_source_search(query, filter_note)
         end
     end
 
+    function session.retry_source(key)
+        if session.aborted then return end
+        for _, t in ipairs(session.tasks) do
+            if t.key == key and t.done and t.result and t.result.err ~= nil then
+                t.done, t.result, t.progress = false, nil, nil
+                session.finished = false
+                if session.timer then session.timer:kill() end
+                set_active_request(session.cancel_all, M.MENU_TYPE)
+                if uosc_available then
+                    update_menu_uosc(M.MENU_TYPE, MENU_TITLE,
+                        { M.progress_row("正在重试 " .. (GROUP_LABEL[key] or key)) },
+                        FOOTNOTE, menu_cmd, query, nil, close_cmd)
+                end
+                t.start()
+                session.timer = mp.add_timeout(M.HUB_DEADLINE, finalize)
+                return
+            end
+        end
+    end
+
     -- 复合取消：杀兜底定时器与全部在途请求；迟到回调由 aborted/done 双 guard 丢弃
     local function cancel_all()
         if session.aborted or session.finished then return end
@@ -505,6 +539,7 @@ function M.multi_source_search(query, filter_note)
             end
         end
     end
+    session.cancel_all = cancel_all
 
     -- 组装任务（固定顺序 dandanplay → 腾讯 → 360kan → maccms）
     if #server_metas > 0 then
@@ -623,6 +658,12 @@ function M.multi_source_search(query, filter_note)
         session.timer = mp.add_timeout(M.HUB_DEADLINE, finalize)
     else
         finalize()
+    end
+end
+
+function M.retry_source(key)
+    if active_session and active_session.retry_source then
+        active_session.retry_source(key)
     end
 end
 

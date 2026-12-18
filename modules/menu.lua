@@ -2112,6 +2112,10 @@ mp.register_script_message("search-anime-event", function(query)
     search_hub.multi_source_search(search_name, filter_note)
 end)
 
+mp.register_script_message("retry-search-source", function(source_key)
+    search_hub.retry_source(source_key)
+end)
+
 mp.register_script_message("search-episodes-event", function(animeTitle, bangumiId, api_server)
     perform_cancel_active_request()
     if uosc_available then
