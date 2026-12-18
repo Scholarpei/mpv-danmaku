@@ -6,6 +6,7 @@ tools/pinyin.txt
 tmp/
 
 # Local research notes and playback history
+/docs/
 /*_reverse.md
 /danmaku-history.json
 /danmaku-history.json.*
