@@ -6,8 +6,8 @@
 -- tmp/samples/ 实抓夹具；逆向报告：静态 blutter + 动态 MuMu/ProxyPin 抓包）：
 --   Base：域名经 DoH TXT 发现——公共 DoH（doh.pub / 阿里）查 dohx.lanerc.moe TXT
 --     （type=16）→ 标准 base64 → AES-256-ECB（key=ASCII("2dd30ebfb8ed481a31a3-
---     7036eaf7ed3da")，PKCS7 去垫）→ 完整 API URL（当前 "https://v3.yyghk.com/"，
---     GCCDN CDN 大陆直连可达）；TXT 失败用内置兜底同值。旧发现链（domains.
+--     7036eaf7ed3da")，PKCS7 去垫）→ 当前 API URL 由 TXT 动态提供；TXT 失败
+--     用内置兜底地址。旧发现链（domains.
 --     lanerc.app 域名对 + 随机前缀子域）已废弃——旧后端 8.209.229.171 被 TLS-RST。
 --   签名（dio 拦截器注入 query 参数 sign；头不参与）：
 --     nonce = 6 位随机小写字母（真机 HAR 实测纯字母）；ts = 秒级时间戳
@@ -66,7 +66,7 @@ M.RESP_AES_KEY = "8f81c2519e3b661834219e7142000093"
 M.TXT_DOMAIN = "dohx.lanerc.moe"
 -- TXT 发现失败时的兜底 API base（与当前 TXT 记录解密值一致；站方换域名时
 -- TXT 先行更新，兜底值随发布页维护）
-M.FALLBACK_API_BASE = "https://v3.yyghk.com"
+M.FALLBACK_API_BASE = "https://api777.jngaoke.cn"
 
 -- ⚠️ modules/aes.lua 的 key 须为 0 基字节表（main.lua 的 KEY 同款约定），密文为
 -- 字符串；本模块自带转换不依赖全局 table_to_zero_indexed（保持纯模块）

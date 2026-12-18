@@ -1823,11 +1823,11 @@ steps[129] = function()
 end
 
 steps[130] = function()
-    -- DoH 2（全失败）+ 详情 + 弹幕各 1（走内置兜底 base https://v3.yyghk.com）
+    -- DoH 2（全失败）+ 详情 + 弹幕各 1（走内置兜底 base）
     check("omf DoH 失败走内置兜底 base（四跳）", stub.net_calls == 4)
     check("omf 兜底 base 业务请求可达",
-        omf_call_url(3):find("https://v3%.yyghk%.com/app/v2/vod/5001%?") == 1
-            and omf_call_url(4):find("https://v3%.yyghk%.com/app/chat/barragev2") == 1)
+        omf_call_url(3):find("https://api777%.jngaoke%.cn/app/v2/vod/5001%?") == 1
+            and omf_call_url(4):find("https://api777%.jngaoke%.cn/app/chat/barragev2") == 1)
     check("omf 兜底链回调成功", steps._omf_fallback_cb == true)
 end
 local function finish()

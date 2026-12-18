@@ -126,7 +126,7 @@ local function signed_get(path, params, callback, timeout)
         local parts = {}
         for _, kv in ipairs(params or {}) do
             if kv[2] ~= nil then
-                parts[#parts + 1] = tostring(kv[1]) .. "=" .. tostring(kv[2])
+                parts[#parts + 1] = tostring(kv[1]) .. "=" .. url_encode(tostring(kv[2]))
             end
         end
         parts[#parts + 1] = "sign=" .. sign
